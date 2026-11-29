@@ -253,6 +253,18 @@ public sealed class ShellConfig : ToolConfig
     public double AcrylicBlurRadius { get; set; } = ShellBackdropSettings.DefaultBlurRadius(UiTheme.Acrylic);
 
     /// <summary>
+    /// 右键菜单的模糊材质（「主页设置 → 右键菜单」，默认 <see cref="ContextMenuBlurStyle.Auto"/>）：
+    /// 只有半透明界面主题（液态玻璃 / 毛玻璃 / 亚克力）才真正生效；纯色 / 道系 / 云间天上会自动关闭。
+    /// </summary>
+    public ContextMenuBlurStyle ContextMenuBlur { get; set; } = ContextMenuBlurStyle.Auto;
+
+    /// <summary>右键菜单模糊度（0~60 px，默认 18）。见 <see cref="ContextMenuAppearanceSettings.BlurRadiusRange"/>。</summary>
+    public double ContextMenuBlurRadius { get; set; } = ContextMenuAppearanceSettings.DefaultBlurRadius;
+
+    /// <summary>右键菜单出现效果（默认 / 滑出）。</summary>
+    public ContextMenuAnimationStyle ContextMenuAnimation { get; set; } = ContextMenuAnimationStyle.Default;
+
+    /// <summary>
     /// 主页「快速筛选」标签墙是否显示（「主页设置 → 主页显示」，默认 <c>true</c> = 和以前一样显示）。
     /// 标签多的时候整块墙比较占地方，不需要的人可以在设置里关掉；
     /// 关掉后搜索框仍然能按标签搜到功能。旧配置文件没有这个字段时按默认值 true 处理（行为不变）。

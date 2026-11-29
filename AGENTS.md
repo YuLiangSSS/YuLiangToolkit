@@ -11,7 +11,7 @@
 | 主程序 | 根目录 `YuLiangTookit.csproj`（少一个 `l` 是历史拼写）：标题栏 / 主页 / 类别页 / 面包屑、六套主题、背景图、粒子 |
 | 核心库 | `src/YuLiangToolkit.Core/`：工具契约 / MVVM / 存储 / 配置 / 维护 / OOXML / FFmpeg / 粒子 / TCP 房间 |
 | 功能 | 62 个（52 个 `Tools.*` 项目，主页 13 个分类：媒体 / 文档 / 文件 / 网络 / 桌面 / 系统 / 时间 / 数学 / 生活 / 音游工具 / 棋牌 / 游戏 / 开发）；完整清单见 [`docs/README.md`](docs/README.md)，分类元数据在 `Models/ShellCategories.cs` |
-| 自检 | `tests/YuLiangToolkit.FrameworkSelfCheck/`：6905 项（66 组），退出码 0 = 通过（按分组跑） |
+| 自检 | `tests/YuLiangToolkit.FrameworkSelfCheck/`：6925 项（66 组），退出码 0 = 通过（按分组跑） |
 | 数据 | **在 exe 旁边**（`bin\Debug\net9.0-windows10.0.19041.0\Data`、`Config`、`Cache`）；仓库根同名目录只有说明 |
 
 ## 开工 / 收尾（硬性）
@@ -73,6 +73,7 @@ git add -A; git commit -m "<中文提交信息>"   # ③ 提交：每轮改动�
 | 验证纪律 | [`docs/dev/verification.md`](docs/dev/verification.md) |
 | 轮子 / 目录 / 新功能 | `src/YuLiangToolkit.Core/` 源码注释；复制 `src/YuLiangToolkit.Tools.Sample/` |
 | 工具分类 / 类别图标描述 | 工具里的 `ITool.CategoryPath` + `Models/ShellCategories.cs` |
+| 右键菜单模糊 / 滑出 | `Views/ContextMenuEffects.cs` + `Models/ContextMenuAppearance.cs`（全局类处理器，菜单不用逐个接） |
 | 工具页区块可拖拽 / 布局记忆 | [`docs/dev/layout.md`](docs/dev/layout.md) |
 | 给新工具接**全局快捷键** | [`docs/dev/shortcuts.md`](docs/dev/shortcuts.md) 的「一·补：完整接线清单」 |
 | 实现细节 / 踩过的坑 | 对应源码 + [`docs/dev/pitfalls.md`](docs/dev/pitfalls.md) |

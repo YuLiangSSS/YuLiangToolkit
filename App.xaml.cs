@@ -144,6 +144,10 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
+        // 右键菜单外观（v1.50.x）：所有 ContextMenu 的模糊 / 滑出效果由这个全局类处理器接管；
+        // 必须在任何菜单打开之前注册（工具页 / 托盘菜单都是后面才建）。
+        Views.ContextMenuEffects.Initialize();
+
         // 「主页设置 → 渲染与性能」的「重启本程序」：新进程带着旧 PID 起来，先等旧进程彻底退出
         // （单实例 Mutex / 命名管道 / 托盘图标都是按进程占用的），再走正常启动流程。
         // 隐藏参数在这里被摘掉，后面的文件参数 / 单实例转发都看不到它。

@@ -91,7 +91,7 @@
                     </StackPanel>
                     <TextBlock FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,6,0,0"
                                TextWrapping="Wrap"
-                               Text="外壳自己的设置：外观模式（深色 / 浅色 / 跟随系统）、界面风格（默认 / 液态玻璃 / 毛玻璃 / 亚克力 / 道系 / 云间天上）与配色、渲染显卡（GPU，决定云朵 / 动画用哪块卡）、窗口背景图、主页显示、鼠标自动 / 点击特效（含数量 / 范围 / 半径滑块）、粒子颜色、窗口与托盘、开机自启、打开方式关联；最下面是清理缓存与重建配置（恢复默认设置）。改一下立即生效并自动保存。" />
+                               Text="外壳自己的设置：外观模式（深色 / 浅色 / 跟随系统）、界面风格（默认 / 液态玻璃 / 毛玻璃 / 亚克力 / 道系 / 云间天上）与配色、右键菜单（模糊材质 / 模糊度 / 出现效果）、渲染显卡（GPU，决定云朵 / 动画用哪块卡）、窗口背景图、主页显示、鼠标自动 / 点击特效（含数量 / 范围 / 半径滑块）、粒子颜色、窗口与托盘、开机自启、打开方式关联；最下面是清理缓存与重建配置（恢复默认设置）。改一下立即生效并自动保存。" />
                 </StackPanel>
                 <Button Grid.Column="1" Content="返回主页" Style="{StaticResource SecondaryButtonStyle}"
                         VerticalAlignment="Top" Command="{Binding GoHomeCommand}" ToolTip="回到主页（也可以点面包屑的「🏠 主页」或后退按钮）" />
@@ -311,6 +311,60 @@
                     <TextBlock FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"
                                TextWrapping="Wrap" Margin="0,10,0,0"
                                Text="换主题立即生效、不用重启；选择会自动存进 Config\shell\config.json 的 uiTheme。液态玻璃 / 毛玻璃 / 亚克力是半透明面板，能透出下面的背景图；道系有远山 + 金色光晕，云间天上会按深浅画云 / 太阳 / 月亮星空，这两个主题也可以放背景图（会盖住装饰）；默认是纯色面板。选中半透明风格后，它下面会出现「背景图模糊度」滑块（0 = 清晰，最大 60 px；三套风格各记各的值）；选中云间天上后会出现「云朵速度 / 密度」滑块。深浅色由上面的「外观模式」统一控制，六套风格都支持。" />
+                </StackPanel>
+            </Border>
+
+            <!-- ===== 右键菜单（v1.50.x）：背景模糊材质 + 模糊度 + 出现效果 =====
+                 模糊材质可以独立于界面主题选择，但只有半透明主题（液态玻璃 / 毛玻璃 / 亚克力）才生效；
+                 纯色 / 道系 / 云间天上会自动关闭并在说明里提示。 -->
+            <TextBlock Text="右键菜单" FontSize="13" FontWeight="SemiBold"
+                       Foreground="{DynamicResource AccentBrush}" Margin="0,22,0,0" />
+            <Border Style="{StaticResource CardStyle}" Margin="0,10,0,0" Padding="16,14">
+                <StackPanel>
+                    <TextBlock Text="菜单背景模糊" FontSize="12.5" FontWeight="SemiBold" />
+                    <TextBlock FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"
+                               TextWrapping="Wrap" Margin="0,4,0,0"
+                               Text="右键菜单是覆盖在界面上的，透明主题下菜单和父窗口内容容易叠在一起。这里可以让菜单背后做一层真实的背景模糊，液态玻璃 / 毛玻璃 / 亚克力各有自己的材质；选「自动」会跟随当前界面主题。" />
+                    <ComboBox Style="{StaticResource ComboBoxStyle}" Margin="0,10,0,0"
+                              AutomationProperties.Name="右键菜单模糊"
+                              ItemsSource="{Binding ContextMenuBlurOptions}"
+                              SelectedValuePath="Id"
+                              SelectedValue="{Binding SelectedContextMenuBlurId}"
+                              IsEnabled="{Binding ContextMenuBlurAvailable}"
+                              ToolTip="模糊材质：自动跟随当前主题；也可以强制选液态玻璃 / 毛玻璃 / 亚克力。纯色等不透明主题会自动关闭模糊">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Name}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <TextBlock Text="{Binding ContextMenuBlurDescription}" FontSize="11"
+                               Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"
+                               Margin="0,5,0,0" />
+                    <ContentControl Content="{Binding ContextMenuBlurOption}"
+                                    ContentTemplate="{StaticResource EffectSliderTemplate}"
+                                    Visibility="{Binding ContextMenuBlurSliderVisible, Converter={StaticResource BoolToVis}}"
+                                    Margin="0,2,0,2" />
+
+                    <TextBlock Text="菜单出现效果" FontSize="12.5" FontWeight="SemiBold" Margin="0,14,0,0" />
+                    <ComboBox Style="{StaticResource ComboBoxStyle}" Margin="0,10,0,0"
+                              AutomationProperties.Name="右键菜单出现效果"
+                              ItemsSource="{Binding ContextMenuAnimationOptions}"
+                              SelectedValuePath="Id"
+                              SelectedValue="{Binding SelectedContextMenuAnimationId}"
+                              ToolTip="默认保持系统原生弹出；滑出会让菜单从上往下轻滑并淡入">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Name}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <TextBlock Text="{Binding ContextMenuAnimationDescription}" FontSize="11"
+                               Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"
+                               Margin="0,5,0,0" />
+                    <TextBlock FontSize="11" Foreground="{DynamicResource FaintTextBrush}" TextWrapping="Wrap"
+                               Margin="0,8,0,0"
+                               Text="提示：模糊只作用于菜单背景，菜单文字、悬停高亮和子菜单始终清晰；出现效果只影响打开，不改变关闭方式。" />
                 </StackPanel>
             </Border>
 

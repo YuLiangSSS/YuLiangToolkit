@@ -491,6 +491,7 @@
 
 ### WPF 与界面
 - **右键菜单别用 WPF 默认模板**：深色主题下 `MenuItem` 默认模板会在左侧留一条白色「图标列」，只设 `Background` 盖不掉。统一用 `App.xaml` 的 `DarkContextMenuStyle` + `DarkMenuLeafItemStyle` / `DarkMenuParentItemStyle` / `DarkMenuSeparatorStyle`（`ContextMenu.Resources` 里隐式套；有子菜单的父项用 Parent 样式）。v1.1.0 已修屏幕贴纸 / Live2D 桌宠 / 录屏摄像头覆盖；浏览器 / Excel / Word / 文本编辑器保留各自等价模板即可，新菜单直接抄这四套，别再逐处复制模板。
+- **右键菜单模糊 / 滑出别直接给 `ContextMenu` 套 `BlurEffect`**：WPF 的 `BlurEffect` 会把菜单文字一起糊掉；正确做法是全局 `Views/ContextMenuEffects.cs` 类处理器在 `Opened` 时把父窗口画面按菜单位置裁下、对背景层做高斯模糊再设 `ContextMenu.Background`，菜单内容另层保持清晰。只有半透明主题才启用模糊（`ContextMenuAppearanceSettings.ResolveBlurStyle` 统一判定），纯色 / 道系 / 云间天上会自动关闭；关闭时 `ClearValue` 回到主题画刷即可。
 - 工具页有多个区块时**别把区块大小写死**：用 `core:PaneSplitter` + `App.xaml` 的 `PaneSplitterVerticalStyle` / `PaneSplitterHorizontalStyle`（悬停蓝线 / ↔ ↕ 光标 / 自动记忆 / 双击复位），约定见 [layout.md](layout.md)。分隔条必须独占一行 / 一列，相邻两块要给 `MinWidth` / `MinHeight`，否则窗口小时会被拖没；写死像素的上下两块才适合放进 `ScrollViewer` 里上下拖，`*` 行在里面会塌成内容高度。
 - 分隔条模板里有**两层线**：`RestLine` = 提示线（透明度由 `PaneSplitterSettings` 控制，主页设置滑块调）、`SplitterLine` = 悬停亮线（模板触发器改它）。⚠ 别把悬停触发器改到 `RestLine` 上，也别在代码里改 `SplitterLine.Opacity`（局部值会盖过触发器），否则悬停就不亮了。
 - **每个页面级区块的相邻边界都要有分隔条**（v0.42.0 硬性要求）：别把两块塞进一个可拖块里再用 `*` 均分，用户要的是「每一块都能单独拖」；标题 / 状态条这类纯信息条不算。

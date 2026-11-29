@@ -1084,6 +1084,8 @@ public class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(ThemeModeHint));
         // 光标深浅 auto 跟外观模式：跟随系统深浅时这里也要通知，否则自绘光标要等下一次改设置才换色。
         OnPropertyChanged(nameof(InAppCursorToneIsDark));
+        // 主题换掉后，右键菜单的「自动」材质 / 有无模糊要重新算（不透明主题自动关闭）。
+        SyncContextMenuEffects();
     }
 
     /// <summary>
@@ -1124,6 +1126,7 @@ public class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(ThemeModeHint));
 
         NotifyPaletteChanged();
+        NotifyContextMenuChanged();
     }
 
     private void NotifyPaletteChanged()
@@ -1236,6 +1239,104 @@ public class MainViewModel : ObservableObject
         FrostedGlassBlurOption.Value = _shell.FrostedGlassBlurRadius;
         AcrylicBlurOption.Value = _shell.AcrylicBlurRadius;
     }
+
+    // ---------- 右键菜单外观（v1.50.x：模糊 + 滑出） ----------
+    //
+    // 这里只做「配置 → 设置页选项 / 全局渲染器」的桥：
+    // 模糊材质只有半透明主题才真正生效（ResolveBlurStyle 统一判定），纯色 / 道系 / 云间天上自动关闭；
+    // 出现效果与主题无关，默认也不碰原生弹出。
+
+    /// <summary>「右键菜单模糊」下拉框的选项（自动 / 关闭 / 液态玻璃 / 毛玻璃 / 亚克力）。</summary>
+    public IReadOnlyList<ContextMenuBlurOption> ContextMenuBlurOptions => ContextMenuAppearanceSettings.BlurOptions;
+
+    /// <summary>当前选择的右键菜单模糊 Id（存 ShellConfig.ContextMenuBlur）。</summary>
+    public string SelectedContextMenuBlurId
+    {
+        get => ContextMenuAppearanceSettings.IdOf(_shell.ContextMenuBlur);
+        set
+        {
+            if (!ContextMenuAppearanceSettings.TryParseBlurId(value, out var style)) return;
+            if (_shell.ContextMenuBlur == style) return;
+            _shell.ContextMenuBlur = style;
+            NotifyContextMenuChanged();
+            SyncContextMenuEffects();
+        }
+    }
+
+    /// <summary>当前界面主题有没有半透明面板：没有的话右键菜单模糊自动不生效，下拉框也置灰。</summary>
+    public bool ContextMenuBlurAvailable => ThemeManager.HasTranslucentSurface(UiTheme);
+
+    /// <summary>模糊度滑块是否显示（不透明主题 / 手动关闭时不显示，省得用户白调）。</summary>
+    public bool ContextMenuBlurSliderVisible
+        => ContextMenuBlurAvailable && _shell.ContextMenuBlur != ContextMenuBlurStyle.None;
+
+    /// <summary>模糊选择下方的说明（会随主题 / 选择变化）。</summary>
+    public string ContextMenuBlurDescription => ContextMenuAppearanceSettings.DescribeBlur(_shell.ContextMenuBlur, UiTheme);
+
+    /// <summary>右键菜单模糊度滑块（复用「特效参数」模板）。</summary>
+    public ShellSliderOption ContextMenuBlurOption { get; private set; } = null!;
+
+    /// <summary>「右键菜单出现效果」下拉框的选项（默认 / 滑出）。</summary>
+    public IReadOnlyList<ContextMenuAnimationOption> ContextMenuAnimationOptions
+        => ContextMenuAppearanceSettings.AnimationOptions;
+
+    /// <summary>当前选择的右键菜单出现效果 Id（存 ShellConfig.ContextMenuAnimation）。</summary>
+    public string SelectedContextMenuAnimationId
+    {
+        get => ContextMenuAppearanceSettings.IdOf(_shell.ContextMenuAnimation);
+        set
+        {
+            var style = ContextMenuAppearanceSettings.ParseAnimationId(value);
+            if (_shell.ContextMenuAnimation == style) return;
+            _shell.ContextMenuAnimation = style;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(ContextMenuAnimationDescription));
+            SyncContextMenuEffects();
+        }
+    }
+
+    /// <summary>出现效果下方的一句说明。</summary>
+    public string ContextMenuAnimationDescription
+        => ContextMenuAppearanceSettings.DescribeAnimation(_shell.ContextMenuAnimation);
+
+    private void InitializeContextMenuOptions()
+    {
+        ContextMenuBlurOption = new ShellSliderOption(
+            "context-menu-blur", "context-menu", "右键菜单模糊度",
+            ContextMenuAppearanceSettings.DescribeBlurRadius(),
+            ContextMenuAppearanceSettings.BlurRadiusRange,
+            _shell.ContextMenuBlurRadius, " px",
+            value =>
+            {
+                _shell.ContextMenuBlurRadius = value;
+                SyncContextMenuEffects();
+            });
+    }
+
+    /// <summary>把配置里的右键菜单设置同步到滑块 / 说明，并更新全局渲染器。</summary>
+    private void SyncContextMenuOptions()
+    {
+        ContextMenuBlurOption.Value = _shell.ContextMenuBlurRadius;
+        NotifyContextMenuChanged();
+        SyncContextMenuEffects();
+    }
+
+    private void NotifyContextMenuChanged()
+    {
+        OnPropertyChanged(nameof(SelectedContextMenuBlurId));
+        OnPropertyChanged(nameof(ContextMenuBlurAvailable));
+        OnPropertyChanged(nameof(ContextMenuBlurSliderVisible));
+        OnPropertyChanged(nameof(ContextMenuBlurDescription));
+        OnPropertyChanged(nameof(SelectedContextMenuAnimationId));
+        OnPropertyChanged(nameof(ContextMenuAnimationDescription));
+    }
+
+    /// <summary>把当前有效材质 / 模糊度 / 动画交给全局 ContextMenu 类处理器。</summary>
+    private void SyncContextMenuEffects()
+        => ContextMenuEffects.Configure(
+            ContextMenuAppearanceSettings.ResolveBlurStyle(_shell.ContextMenuBlur, UiTheme),
+            ContextMenuAppearanceSettings.ClampBlurRadius(_shell.ContextMenuBlurRadius),
+            _shell.ContextMenuAnimation);
 
     // ---------- 云间天上：云朵速度 / 密度（v0.91.0，只在选中云间天上时显示） ----------
 
@@ -2290,6 +2391,7 @@ public class MainViewModel : ObservableObject
         ShortcutRegistry.SequenceTimeoutMs = _shell.ShortcutSequenceTimeoutMs;
         InitializeEffects();
         InitializeThemeBlurOptions();     // 三套半透明玻璃风格的「背景图模糊度」滑块（选中对应风格才显示）
+        InitializeContextMenuOptions();    // 右键菜单模糊度滑块 + 模糊 / 出现效果
         InitializeCloudOptions();          // 云间天上的云朵速度 / 密度滑块（选中云间天上才显示）
         InitializeRenderGpu();              // 渲染 GPU（v0.96.0）：记录本次启动实际用的模式 + 检测显卡
         ApplyPaneSplitterHintOpacity();   // 工具页分隔条的「提示线」全局透明度（主页设置里可调）
@@ -2911,6 +3013,7 @@ public class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(ClickEffectOptions));
         NotifyTuningChanged();
         SyncThemeBlurOptions();           // 三条模糊度滑块也回默认值
+        SyncContextMenuOptions();          // 右键菜单模糊 / 出现效果回默认值
         SyncCloudOptions();               // 云间天上的速度 / 密度也回默认值
         ResetRenderGpu();                 // 渲染 GPU 回「自动」并清掉 Windows 图形首选项里的本程序项
         SyncStartWithWindowsOnStartup();  // 开机自启回默认（关）→ 顺手清掉注册表里那条启动项
@@ -2956,6 +3059,7 @@ public class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(ClickEffectOptions));
         NotifyTuningChanged();
         SyncThemeBlurOptions();
+        SyncContextMenuOptions();
         SyncCloudOptions();
         ApplyPaneSplitterHintOpacity();     // 分隔条提示线透明度
 
