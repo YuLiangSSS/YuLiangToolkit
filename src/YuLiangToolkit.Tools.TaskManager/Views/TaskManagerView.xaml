@@ -51,28 +51,77 @@
             </Style.Triggers>
         </Style>
 
-        <!-- 分组头：和表头同一套深色底，不抢进程行的注意力；显示组名 + 当前组进程数。
-             WPF 的 DataGrid 分组头容器是内部类型，这里只通过 GroupStyle.HeaderTemplate 定制内容，
-             不强行引用容器类型（避免跨 .NET 版本找不到 DataGridRowGroupHeader）。 -->
+        <!-- 分组头内容：只显示组名和进程数；外层的折叠按钮 / 背景由 GroupItem 模板负责 -->
         <DataTemplate x:Key="ProcessGroupHeaderTemplate">
-            <Border Background="{DynamicResource HeaderBackgroundBrush}"
-                    BorderBrush="{DynamicResource BorderBrush}"
-                    BorderThickness="0,0,0,1"
-                    Padding="10,0"
-                    SnapsToDevicePixels="True">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold"
-                               Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="1" Text="{Binding ItemCount, StringFormat={}{0} 个}"
-                               FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}"
-                               VerticalAlignment="Center" Margin="10,0,0,0" />
-                </Grid>
-            </Border>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold"
+                           Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Text="{Binding ItemCount, StringFormat={}{0} 个}"
+                           FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}"
+                           VerticalAlignment="Center" Margin="10,0,0,0" />
+            </Grid>
         </DataTemplate>
+
+        <!-- 分组容器：WPF DataGrid 的分组头实际是 GroupItem。
+             这里给它一个带 ▼ / ▶ 的 ToggleButton；关闭时折叠内部 ItemsPresenter，组名和数量仍然保留。 -->
+        <Style x:Key="ProcessGroupItemStyle" TargetType="GroupItem">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="GroupItem">
+                        <StackPanel>
+                            <ToggleButton x:Name="GroupToggle" IsChecked="True"
+                                          HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                          MinHeight="30" Padding="0" BorderThickness="0"
+                                          Background="Transparent" Focusable="False"
+                                          ToolTip="点击展开 / 收起该组">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border x:Name="HeaderBorder"
+                                                Background="{DynamicResource HeaderBackgroundBrush}"
+                                                BorderBrush="{DynamicResource BorderBrush}"
+                                                BorderThickness="0,0,0,1"
+                                                Padding="10,0"
+                                                SnapsToDevicePixels="True">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock x:Name="Arrow" Text="▼" FontSize="9"
+                                                           Foreground="{DynamicResource TextSecondaryBrush}"
+                                                           VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                <ContentPresenter Grid.Column="1" Content="{Binding}"
+                                                                  ContentTemplate="{StaticResource ProcessGroupHeaderTemplate}"
+                                                                  VerticalAlignment="Center" />
+                                            </Grid>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsChecked" Value="False">
+                                                <Setter TargetName="Arrow" Property="Text" Value="▶" />
+                                            </Trigger>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="HeaderBorder" Property="Background"
+                                                        Value="{DynamicResource ListRowHoverBackgroundBrush}" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+                            <ItemsPresenter x:Name="GroupItems" />
+                        </StackPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger SourceName="GroupToggle" Property="IsChecked" Value="False">
+                                <Setter TargetName="GroupItems" Property="Visibility" Value="Collapsed" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
 
         <!-- 列头：深色底 + 可拖动分隔线；内容由各列自己的 Header 提供（带总占用） -->
         <Style x:Key="ProcessColumnHeaderStyle" TargetType="DataGridColumnHeader">
@@ -372,7 +421,7 @@
                                       PreviewMouseRightButtonDown="OnProcessGridPreviewMouseRightButtonDown"
                                       ToolTip="单击选中（右侧显示详情），右键可结束任务 / 打开位置 / 复制；拖列头竖线改列宽，点列头排序">
                                 <DataGrid.GroupStyle>
-                                    <GroupStyle HeaderTemplate="{StaticResource ProcessGroupHeaderTemplate}" />
+                                    <GroupStyle ContainerStyle="{StaticResource ProcessGroupItemStyle}" />
                                 </DataGrid.GroupStyle>
                                 <!-- 列定义：SortMemberPath 对应 ProcessInfo 的属性；列头内容带「总占用」百分比（图4 那种）。
                                      Width="SizeToCells" + 允许拖动 = 起始按内容给宽，用户再拉；名称列 * 吃掉剩余。 -->
