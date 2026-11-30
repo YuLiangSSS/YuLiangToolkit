@@ -1,4 +1,4 @@
-﻿using YuLiangToolkit.App.Models;
+using YuLiangToolkit.App.Models;
 using YuLiangToolkit.App.Themes;
 
 namespace YuLiangToolkit.FrameworkSelfCheck;
@@ -117,11 +117,22 @@ internal static class ContextMenuAppearanceChecks
             && ContextMenuAppearanceSettings.ParseAnimationId("unknown") == ContextMenuAnimationStyle.Default
             && ContextMenuAppearanceSettings.IdOf(ContextMenuAnimationStyle.Slide)
                 == ContextMenuAppearanceSettings.SlideAnimationId);
-        check("滑出说明提到「滑」与「淡入」",
+        check("滑出说明提到「滑」与「展开」，并说明按空间决定方向",
             ContextMenuAppearanceSettings.DescribeAnimation(ContextMenuAnimationStyle.Slide)
                 .Contains("滑", StringComparison.Ordinal)
             && ContextMenuAppearanceSettings.DescribeAnimation(ContextMenuAnimationStyle.Slide)
-                .Contains("淡入", StringComparison.Ordinal));
+                .Contains("展开", StringComparison.Ordinal)
+            && ContextMenuAppearanceSettings.DescribeAnimation(ContextMenuAnimationStyle.Slide)
+                .Contains("空间", StringComparison.Ordinal));
+
+        check("展开锚点：鼠标在菜单顶部 / 底部 / 中间 → 0 / 1 / 0.5",
+            ContextMenuAppearanceSettings.ResolveExpandOrigin(600, 1080, 0) == 0
+            && ContextMenuAppearanceSettings.ResolveExpandOrigin(600, 1080, 600) == 1
+            && Math.Abs(ContextMenuAppearanceSettings.ResolveExpandOrigin(600, 1080, 300) - 0.5) < 0.001);
+        check("展开锚点：菜单接近整个屏幕高时固定从顶部展开；NaN / 0 高度也安全",
+            ContextMenuAppearanceSettings.ResolveExpandOrigin(1070, 1080, 1000) == 0
+            && ContextMenuAppearanceSettings.ResolveExpandOrigin(0, 1080, 100) == 0
+            && ContextMenuAppearanceSettings.ResolveExpandOrigin(600, 1080, double.NaN) == 0);
     }
 
     private static void CheckConfigDefaults(CheckFn check)

@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Effects;
@@ -13,7 +14,7 @@ using YuLiangToolkit.App.Themes;
 namespace YuLiangToolkit.App.Views;
 
 /// <summary>
-/// 全局右键菜单外观（v1.50.x）：给所有 <see cref="ContextMenu"/> 统一加「背景模糊」和「滑出」效果。
+/// 全局右键菜单外观（v1.50.x）：给所有 <see cref="ContextMenu"/> 统一加「背景模糊」和「滑出展开」效果。
 ///
 /// <para><b>为什么用全局类处理器</b>：工具程序集很多，右键菜单样式也分散在 App.xaml 和各工具自己的
 /// XAML 里；不可能要求每个菜单都手动套一个行为。这里在应用启动时注册 <see cref="ContextMenu"/> 的
@@ -27,7 +28,7 @@ namespace YuLiangToolkit.App.Views;
 ///
 /// <para><b>与主题的关系</b>：只有半透明界面主题才启用模糊；纯色 / 道系 / 云间天上等不透明主题
 /// 会在 <see cref="ContextMenuAppearanceSettings.ResolveBlurStyle"/> 里自动解析成 None，效果不生效。
-/// 动画「滑出」与主题无关，默认关闭。</para>
+/// 动画「滑出展开」与主题无关，默认关闭。</para>
 /// </summary>
 public static class ContextMenuEffects
 {
@@ -44,7 +45,9 @@ public static class ContextMenuEffects
         public bool HasOriginalBackground;
         public bool BlurApplied;
         public bool AnimationApplied;
-        public TranslateTransform? SlideTransform;
+        public Transform? OriginalRenderTransform;
+        public Point OriginalRenderTransformOrigin;
+        public ScaleTransform? ScaleTransform;
     }
 
     /// <summary>应用启动时调用一次；重复调用无害。</summary>
@@ -77,19 +80,16 @@ public static class ContextMenuEffects
         var state = States.GetOrCreateValue(menu);
         Restore(menu, state);   // 菜单被复用时先清掉上一次的临时背景 / 动画
 
-        if (_animation == ContextMenuAnimationStyle.Slide)
-            BeginSlide(menu, state);
-
         if (_blurStyle == ContextMenuBlurStyle.None)
         {
-            StartSlideIfNeeded(menu, state);
+            StartExpandIfNeeded(menu, state);
             return;
         }
 
         if (menu.ActualWidth >= 2 && menu.ActualHeight >= 2)
         {
             TryApplyBlur(menu, state);
-            StartSlideIfNeeded(menu, state);
+            StartExpandIfNeeded(menu, state);
             return;
         }
 
@@ -98,7 +98,7 @@ public static class ContextMenuEffects
         {
             if (!menu.IsOpen) return;
             TryApplyBlur(menu, state);
-            StartSlideIfNeeded(menu, state);
+            StartExpandIfNeeded(menu, state);
         }));
     }
 
@@ -250,31 +250,52 @@ public static class ContextMenuEffects
         return new DrawingBrush(group) { Stretch = Stretch.Fill };
     }
 
-    private static void BeginSlide(ContextMenu menu, MenuState state)
+    /// <summary>
+    /// 「滑出展开」：不是移动整个菜单加淡入，而是以鼠标在菜单里的纵向位置为原点，
+    /// 让菜单的 ScaleY 从 0.02 长到 1 —— 鼠标在上方时从顶部向下展开，在下方时从底部向上展开，
+    /// 在中间时向上下两边同时展开；不做淡入，也不改变菜单的最终位置。
+    /// </summary>
+    private static void BeginExpand(ContextMenu menu, MenuState state)
     {
-        if (state.AnimationApplied) return;
+        if (state.AnimationApplied || menu.ActualWidth < 2 || menu.ActualHeight < 2) return;
         state.AnimationApplied = true;
 
-        var transform = new TranslateTransform(0, -8);
-        state.SlideTransform = transform;
-        menu.RenderTransform = transform;
-        menu.RenderTransformOrigin = new Point(0.5, 0);
-        menu.Opacity = 0;
+        var height = Math.Max(1, menu.ActualHeight);
+
+        // 鼠标在菜单里的纵向位置就是展开点：菜单在鼠标下面 → 从顶部展开；
+        // 菜单被翻到鼠标上面 → 从底部展开；菜单被夹在中间 → 从鼠标位置向上下两边展开。
+        // 菜单高到接近整个屏幕时，按用户要求固定从上往下。
+        var mouseY = 0.0;
+        try { mouseY = Mouse.GetPosition(menu).Y; }
+        catch { /* 没有鼠标位置时按顶部展开 */ }
+        var anchorRatio = ContextMenuAppearanceSettings.ResolveExpandOrigin(
+            height, SystemParameters.PrimaryScreenHeight, mouseY);
+
+        state.OriginalRenderTransform = menu.RenderTransform;
+        state.OriginalRenderTransformOrigin = menu.RenderTransformOrigin;
+        var scale = new ScaleTransform(1, 0.02);
+        state.ScaleTransform = scale;
+        menu.RenderTransform = scale;
+        menu.RenderTransformOrigin = new Point(0.5, anchorRatio);
 
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-        var duration = TimeSpan.FromMilliseconds(160);
-        menu.BeginAnimation(UIElement.OpacityProperty,
-            new DoubleAnimation(0, 1, duration) { EasingFunction = ease },
-            HandoffBehavior.SnapshotAndReplace);
-        transform.BeginAnimation(TranslateTransform.YProperty,
-            new DoubleAnimation(-8, 0, duration) { EasingFunction = ease },
+        scale.BeginAnimation(ScaleTransform.ScaleYProperty,
+            new DoubleAnimation(0.02, 1.0, TimeSpan.FromMilliseconds(240)) { EasingFunction = ease },
             HandoffBehavior.SnapshotAndReplace);
     }
 
-    private static void StartSlideIfNeeded(ContextMenu menu, MenuState state)
+    private static void StartExpandIfNeeded(ContextMenu menu, MenuState state)
     {
         if (_animation != ContextMenuAnimationStyle.Slide || state.AnimationApplied) return;
-        BeginSlide(menu, state);
+        try
+        {
+            BeginExpand(menu, state);
+        }
+        catch (Exception ex)
+        {
+            // 动画失败不影响菜单本身：保留原生显示。
+            Debug.WriteLine($"[ContextMenuEffects] 展开动画失败：{ex.Message}");
+        }
     }
 
     private static void Restore(ContextMenu menu, MenuState state)
@@ -292,11 +313,11 @@ public static class ContextMenuEffects
 
         if (state.AnimationApplied)
         {
-            menu.BeginAnimation(UIElement.OpacityProperty, null);
-            menu.Opacity = 1;
-            state.SlideTransform?.BeginAnimation(TranslateTransform.YProperty, null);
-            state.SlideTransform = null;
-            menu.RenderTransform = null;
+            state.ScaleTransform?.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+            state.ScaleTransform = null;
+            menu.RenderTransform = state.OriginalRenderTransform;
+            menu.RenderTransformOrigin = state.OriginalRenderTransformOrigin;
+            state.OriginalRenderTransform = null;
             state.AnimationApplied = false;
         }
     }

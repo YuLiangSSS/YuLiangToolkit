@@ -118,6 +118,15 @@ public sealed class ProcessInfo : ObservableObject
     /// <summary>是否受保护的关键进程（结束任务前界面会直接拦下并说明原因）。</summary>
     public bool IsCriticalProcess => ProcessProtection.IsCritical(_name);
 
+    /// <summary>
+    /// 分组显示名（v1.50.x）：系统进程优先，其次有可见窗口的进程算前台应用，
+    /// 其余算后台应用；任务管理器列表默认按这个分组。
+    /// </summary>
+    public string GroupName => IsSystemProcess ? "系统应用" : HasVisibleWindow ? "前台应用" : "后台应用";
+
+    /// <summary>分组排序：前台应用 → 后台应用 → 系统应用。</summary>
+    public int GroupOrder => IsSystemProcess ? 2 : HasVisibleWindow ? 0 : 1;
+
     // ---------------------------------------------------------------- 更新 / 筛选
 
     /// <summary>把一轮采样的原始数据合并进这一行；值没变就不发通知（省绑定刷新）。</summary>
@@ -169,6 +178,8 @@ public sealed class ProcessInfo : ObservableObject
         OnPropertyChanged(nameof(PortsText));
         OnPropertyChanged(nameof(IsSystemProcess));
         OnPropertyChanged(nameof(IsCriticalProcess));
+        OnPropertyChanged(nameof(GroupName));
+        OnPropertyChanged(nameof(GroupOrder));
     }
 
     /// <summary>

@@ -86,8 +86,8 @@ public static class ContextMenuAppearanceSettings
     {
         new ContextMenuAnimationOption(DefaultAnimationId, "默认（系统原生）",
             "不改变 WPF 原生的右键菜单弹出方式。"),
-        new ContextMenuAnimationOption(SlideAnimationId, "滑出（向下展开）",
-            "菜单出现时从上往下轻滑并淡入，关闭时不做额外动画。"),
+        new ContextMenuAnimationOption(SlideAnimationId, "滑出（按空间展开）",
+            "菜单按可用空间决定展开方向：鼠标在上方时从顶部向下展开；菜单被翻到鼠标上方时从底部向上展开；菜单被夹在中间时从鼠标位置向上下两边展开；菜单太高时从顶部向下展开。"),
     };
 
     /// <summary>把模糊材质的枚举转成下拉框 Id。</summary>
@@ -193,9 +193,22 @@ public static class ContextMenuAppearanceSettings
     public static string DescribeBlurRadius()
         => "右键菜单背景的模糊半径：0 = 不模糊，越大越朦胧（默认 18 px，范围 0~60）。只影响菜单背景，菜单文字和悬停高亮始终清晰。";
 
+    /// <summary>
+    /// 算「滑出展开」的锚点比例（0 = 菜单顶部，1 = 菜单底部）：
+    /// 鼠标在菜单里的纵向位置 / 菜单高度；菜单高到接近整个屏幕时固定顶部（返回 0）。
+    /// 设置页 / 自检用它验证不同鼠标位置下的展开方向，渲染层不再自己重写一套判断。
+    /// </summary>
+    public static double ResolveExpandOrigin(double menuHeight, double screenHeight, double mouseY)
+    {
+        if (menuHeight <= 0 || screenHeight <= 0) return 0;
+        if (menuHeight >= screenHeight * 0.98) return 0;
+        if (double.IsNaN(mouseY) || double.IsInfinity(mouseY)) return 0;
+        return Math.Clamp(mouseY / menuHeight, 0, 1);
+    }
+
     /// <summary>出现效果的说明文案。</summary>
     public static string DescribeAnimation(ContextMenuAnimationStyle style)
         => style == ContextMenuAnimationStyle.Slide
-            ? "滑出：菜单从上往下轻滑并淡入（约 0.16 秒），只影响打开，不影响关闭。"
+            ? "滑出：按菜单可用空间从顶部 / 底部或鼠标位置向两端展开（约 0.24 秒），不是整体平移或淡入；只影响打开。"
             : "默认：保持 WPF / 系统原生的右键菜单弹出方式，不额外加动画。";
 }

@@ -387,6 +387,23 @@ internal static class TaskManagerChecks
 
         check("[任务管理器] IsCriticalProcess：csrss 为 true、chrome 为 false",
             RowWith("csrss.exe", "").IsCriticalProcess && !RowWith("chrome.exe", "").IsCriticalProcess);
+
+        var foreground = new ProcessInfo(2);
+        foreground.Update(new ProcessSampleData
+        {
+            Pid = 2,
+            Name = "chrome.exe",
+            Path = @"C:\Apps\chrome.exe",
+            HasVisibleWindow = true,
+        });
+        var background = RowWith("worker.exe", @"C:\Apps\worker.exe");
+        var system = RowWith("svchost.exe", @"C:\Windows\System32\svchost.exe");
+        check("[任务管理器] 分组：有可见窗口 = 前台应用、普通无窗口 = 后台应用、系统/读不到路径 = 系统应用",
+            foreground.GroupName == "前台应用" && background.GroupName == "后台应用"
+            && system.GroupName == "系统应用" && RowWith("weird.exe", "").GroupName == "系统应用",
+            $"{foreground.GroupName} / {background.GroupName} / {system.GroupName}");
+        check("[任务管理器] 分组顺序：前台应用(0) → 后台应用(1) → 系统应用(2)",
+            foreground.GroupOrder == 0 && background.GroupOrder == 1 && system.GroupOrder == 2);
     }
 
     private static bool ChangePorts(ProcessInfo row)
@@ -453,11 +470,12 @@ internal static class TaskManagerChecks
     private static void CheckConfig(CheckFn check)
     {
         var cfg = new TaskManagerConfig();
-        check("[任务管理器] 配置默认值：2 秒刷新 / CPU 降序 / 结束前确认 / 采集 GPU 与端口",
+        check("[任务管理器] 配置默认值：2 秒刷新 / CPU 降序 / 默认按类型分组 / 结束前确认 / 采集 GPU 与端口",
             cfg.RefreshIntervalMs == 2000 && cfg.SortMode == "cpu" && cfg.SortDescending
+            && cfg.GroupMode == "type"
             && cfg.ConfirmBeforeKill && cfg.MonitorGpu && cfg.MonitorPorts
             && !cfg.HideSystemProcesses && cfg.SearchText == "",
-            $"{cfg.RefreshIntervalMs} / {cfg.SortMode}");
+            $"{cfg.RefreshIntervalMs} / {cfg.SortMode} / {cfg.GroupMode}");
 
         check("[任务管理器] 刷新间隔夹到 0.5 ~ 10 秒",
             TaskManagerConfig.ClampRefreshInterval(10) == 500
@@ -477,9 +495,18 @@ internal static class TaskManagerChecks
             && TaskManagerConfig.SortModeLabel("gpu") == "GPU"
             && TaskManagerConfig.SortModeLabel("ports") == "端口数");
 
+        check("[任务管理器] 分组方式归一：none 关闭、未知值回退 type、中文名正确",
+            TaskManagerConfig.NormalizeGroupMode("none") == "none"
+            && TaskManagerConfig.NormalizeGroupMode("OFF") == "none"
+            && TaskManagerConfig.NormalizeGroupMode("weird") == "type"
+            && TaskManagerConfig.NormalizeGroupMode(null) == "type"
+            && TaskManagerConfig.GroupModeLabel("type") == "按类型"
+            && TaskManagerConfig.GroupModeLabel("none") == "不分组");
+
         cfg.RefreshIntervalMs = 5000;
         cfg.SortMode = "memory";
         cfg.SortDescending = false;
+        cfg.GroupMode = "none";
         cfg.SearchText = "chrome";
         cfg.HideSystemProcesses = true;
         cfg.ConfirmBeforeKill = false;
@@ -489,6 +516,7 @@ internal static class TaskManagerChecks
         var back = JsonSerializer.Deserialize<TaskManagerConfig>(json)!;
         check("[任务管理器] 配置 JSON 往返：所有设置项原样回来",
             back.RefreshIntervalMs == 5000 && back.SortMode == "memory" && !back.SortDescending
+            && back.GroupMode == "none"
             && back.SearchText == "chrome" && back.HideSystemProcesses && !back.ConfirmBeforeKill
             && !back.MonitorGpu && !back.MonitorPorts,
             json);

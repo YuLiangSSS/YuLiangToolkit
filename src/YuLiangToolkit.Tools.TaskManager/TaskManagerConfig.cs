@@ -20,6 +20,12 @@ public sealed class TaskManagerConfig : ToolConfig
     /// <summary>排序方向：true = 从大到小（CPU / 内存这类默认降序）。</summary>
     public bool SortDescending { get; set; } = true;
 
+    /// <summary>
+    /// 进程列表分组方式（v1.50.x，默认 <c>type</c>）：<c>type</c> = 前台应用 / 后台应用 / 系统应用，
+    /// <c>none</c> = 不分组。旧配置没有这个字段时按类型分组。
+    /// </summary>
+    public string GroupMode { get; set; } = "type";
+
     /// <summary>搜索框内容（切走再回来保留）。</summary>
     public string SearchText { get; set; } = "";
 
@@ -63,4 +69,14 @@ public sealed class TaskManagerConfig : ToolConfig
     /// <summary>只读：当前排序方式的中文名（界面直接绑）。</summary>
     [JsonIgnore]
     public string SortModeText => SortModeLabel(SortMode);
+
+    /// <summary>分组方式归一：认不出来的值回退到 type（老配置 / 手改配置不会让界面崩）。</summary>
+    public static string NormalizeGroupMode(string? mode) => mode?.Trim().ToLowerInvariant() switch
+    {
+        "none" or "off" or "0" => "none",
+        _ => "type",
+    };
+
+    /// <summary>分组方式的中文名（界面 / 自检共用）。</summary>
+    public static string GroupModeLabel(string? mode) => NormalizeGroupMode(mode) == "none" ? "不分组" : "按类型";
 }

@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -69,6 +70,7 @@ public sealed class TaskManagerViewModel : ToolViewModelBase
         // 老配置 / 手改配置也夹到合理范围
         Cfg.RefreshIntervalMs = TaskManagerConfig.ClampRefreshInterval(Cfg.RefreshIntervalMs);
         Cfg.SortMode = TaskManagerConfig.NormalizeSortMode(Cfg.SortMode);
+        Cfg.GroupMode = TaskManagerConfig.NormalizeGroupMode(Cfg.GroupMode);
 
         RefreshIntervalOptions = OptionItem.From(
             (1000, "1 秒"),
@@ -83,10 +85,14 @@ public sealed class TaskManagerViewModel : ToolViewModelBase
             ("name", "名称"),
             ("pid", "PID"),
             ("ports", "端口数"));
+        GroupOptions = OptionItem.From(
+            ("type", "按类型"),
+            ("none", "不分组"));
 
-        // 进程列表：源集合 + 实时排序视图
+        // 进程列表：源集合 + 实时排序 / 分组视图
         ProcessView = (ListCollectionView)CollectionViewSource.GetDefaultView(Processes);
         ProcessView.IsLiveSorting = true;
+        ProcessView.IsLiveGrouping = true;
         foreach (var property in new[]
                  {
                      nameof(ProcessInfo.CpuPercent), nameof(ProcessInfo.WorkingSetBytes),
@@ -96,7 +102,9 @@ public sealed class TaskManagerViewModel : ToolViewModelBase
         {
             ProcessView.LiveSortingProperties.Add(property);
         }
+        ProcessView.LiveGroupingProperties.Add(nameof(ProcessInfo.GroupName));
         ApplySort();
+        ApplyGrouping();
 
         RefreshCommand = new RelayCommand(_ => RequestRefresh(force: true));
         TogglePauseCommand = new RelayCommand(_ => TogglePause());
@@ -149,6 +157,21 @@ public sealed class TaskManagerViewModel : ToolViewModelBase
         {
             if (value is null) return;
             Cfg.SortMode = TaskManagerConfig.NormalizeSortMode(value.Value);
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>进程分组方式下拉框（v1.50.x：按类型 / 不分组）。</summary>
+    public IReadOnlyList<OptionItem<string>> GroupOptions { get; }
+
+    /// <summary>当前分组方式。</summary>
+    public OptionItem<string> SelectedGroup
+    {
+        get => OptionItem<string>.Find(GroupOptions, TaskManagerConfig.NormalizeGroupMode(Cfg.GroupMode)) ?? GroupOptions[0];
+        set
+        {
+            if (value is null) return;
+            Cfg.GroupMode = TaskManagerConfig.NormalizeGroupMode(value.Value);
             OnPropertyChanged();
         }
     }
@@ -620,6 +643,56 @@ public sealed class TaskManagerViewModel : ToolViewModelBase
         }
     }
 
+    /// <summary>
+    /// 应用进程分组：默认「按类型」→ 前台应用 / 后台应用 / 系统应用，组内继续按当前排序方式排。
+    /// 不分组时把 GroupDescriptions 清空，列宽 / 选中 / 滚动都不受影响。
+    /// </summary>
+    private void ApplyGrouping()
+    {
+        var grouping = TaskManagerConfig.NormalizeGroupMode(Cfg.GroupMode) != "none";
+        using (ProcessView.DeferRefresh())
+        {
+            ProcessView.GroupDescriptions.Clear();
+            if (grouping)
+            {
+                ProcessView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(ProcessInfo.GroupName))
+                {
+                    CustomSort = ProcessGroupComparer.Instance,
+                });
+            }
+        }
+    }
+
+    /// <summary>固定分组顺序：前台应用 → 后台应用 → 系统应用（不按拼音 / 字符编码碰运气）。</summary>
+    private sealed class ProcessGroupComparer : IComparer
+    {
+        public static readonly ProcessGroupComparer Instance = new();
+
+        public int Compare(object? x, object? y)
+        {
+            var left = GroupRank(GroupNameOf(x));
+            var right = GroupRank(GroupNameOf(y));
+            return left.CompareTo(right);
+        }
+
+        // WPF 的 GroupDescription.CustomSort 可能传 CollectionViewGroup，也可能传分组名；
+        // 两种都认，避免依赖具体版本实现。
+        private static string? GroupNameOf(object? value) => value switch
+        {
+            CollectionViewGroup group => group.Name as string,
+            string name => name,
+            _ => null,
+        };
+
+        private static int GroupRank(string? name) => name switch
+        {
+            "前台应用" => 0,
+            "后台应用" => 1,
+            "系统应用" => 2,
+            _ => 3,
+        };
+    }
+
     private void OnConfigChanged(object? sender, PropertyChangedEventArgs e)
     {
         switch (e.PropertyName)
@@ -631,6 +704,10 @@ public sealed class TaskManagerViewModel : ToolViewModelBase
             case nameof(TaskManagerConfig.SortDescending):
                 ApplySort();
                 OnPropertyChanged(nameof(SortDescending));
+                break;
+            case nameof(TaskManagerConfig.GroupMode):
+                ApplyGrouping();
+                OnPropertyChanged(nameof(SelectedGroup));
                 break;
             case nameof(TaskManagerConfig.SearchText):
                 OnPropertyChanged(nameof(SearchText));
