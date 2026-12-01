@@ -324,6 +324,60 @@ public partial class App : Application
             if (tool is not null) vm.OpenToolCommand.Execute(tool);
         }
 
+        // 开发调试：YLT_TAB_DEMO=toolId,category:分类1/子分类,toolId2 —— 依次用新标签页打开，
+        // 用来截图核对顶部 / 左侧标签栏、多标签切换与关闭（不写配置，不影响正常启动）。
+        var tabDemo = Environment.GetEnvironmentVariable("YLT_TAB_DEMO");
+        if (!string.IsNullOrWhiteSpace(tabDemo))
+        {
+            foreach (var raw in tabDemo.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                if (raw.StartsWith("category:", StringComparison.OrdinalIgnoreCase))
+                {
+                    var path = raw["category:".Length..].Split(
+                        new[] { '/', '\\' },
+                        StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                    var node = path.Length == 0 ? null : vm.FindCategoryNode(path);
+                    if (node is not null) vm.OpenLocationInNewTab(ShellLocation.ForCategory(node));
+                }
+                else
+                {
+                    var tool = tools.FirstOrDefault(t =>
+                        string.Equals(t.Id, raw, StringComparison.OrdinalIgnoreCase));
+                    if (tool is not null) vm.OpenLocationInNewTab(ShellLocation.ForTool(tool));
+                }
+            }
+        }
+
+        // 开发调试：YLT_TAB_SWITCH_TEST=1 在标签演示打开后切到上一个标签（截图核对标签切换）。
+        if (Environment.GetEnvironmentVariable("YLT_TAB_SWITCH_TEST") is "1" or "on" or "true")
+        {
+            var tabSwitchTimer = new DispatcherTimer(DispatcherPriority.Background)
+            {
+                Interval = TimeSpan.FromMilliseconds(450),
+            };
+            tabSwitchTimer.Tick += (_, _) =>
+            {
+                vm.SwitchTab(-1);
+                tabSwitchTimer.Stop();
+            };
+            tabSwitchTimer.Start();
+        }
+
+        // 开发调试：YLT_TAB_CLOSE_TEST=1 在标签演示打开后关掉当前标签（截图核对关闭 / 邻居激活）。
+        if (Environment.GetEnvironmentVariable("YLT_TAB_CLOSE_TEST") is "1" or "on" or "true")
+        {
+            var tabCloseTimer = new DispatcherTimer(DispatcherPriority.Background)
+            {
+                Interval = TimeSpan.FromMilliseconds(450),
+            };
+            tabCloseTimer.Tick += (_, _) =>
+            {
+                vm.CloseActiveTab();
+                tabCloseTimer.Stop();
+            };
+            tabCloseTimer.Start();
+        }
+
         // 开发调试：YLT_STATE_SWITCH_TEST=1 验证「切走再切回，工具状态还在」：
         // 打开工具后回主页、再打开回来；截图里如果还是原来那个文件 / 列表，就说明视图缓存生效了。
         if (Environment.GetEnvironmentVariable("YLT_STATE_SWITCH_TEST") is "1" or "on" or "true")

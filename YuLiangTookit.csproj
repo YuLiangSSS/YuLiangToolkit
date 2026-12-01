@@ -73,6 +73,7 @@
     <ProjectReference Include="src\YuLiangToolkit.Tools.TaskManager\YuLiangToolkit.Tools.TaskManager.csproj" />
     <ProjectReference Include="src\YuLiangToolkit.Tools.StartupManager\YuLiangToolkit.Tools.StartupManager.csproj" />
     <ProjectReference Include="src\YuLiangToolkit.Tools.AppManager\YuLiangToolkit.Tools.AppManager.csproj" />
+    <ProjectReference Include="src\YuLiangToolkit.Tools.AppDataCleaner\YuLiangToolkit.Tools.AppDataCleaner.csproj" />
     <ProjectReference Include="src\YuLiangToolkit.Tools.Games\YuLiangToolkit.Tools.Games.csproj" />
     <ProjectReference Include="src\YuLiangToolkit.Tools.Vsrg\YuLiangToolkit.Tools.Vsrg.csproj" />
     <ProjectReference Include="src\YuLiangToolkit.Tools.WorldClock\YuLiangToolkit.Tools.WorldClock.csproj" />

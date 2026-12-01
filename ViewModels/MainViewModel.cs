@@ -73,6 +73,9 @@ public enum ShellPageKind
     Settings,
 }
 
+/// <summary>「← / →」右键历史菜单里的一项：历史下标 + 那一页的位置。</summary>
+public readonly record struct HistoryMenuEntry(int Index, ShellLocation Location);
+
 /// <summary>
 /// 主窗口视图模型：管理侧边栏、目录树导航（主页 / 类别页 / 工具页 / 主页设置页）、面包屑、主页搜索排序、光标特效设置。
 ///
@@ -111,10 +114,18 @@ public class MainViewModel : ObservableObject
     private readonly Dictionary<string, ToolCard> _cardById = new(StringComparer.OrdinalIgnoreCase);
     private bool _syncingNav;
 
-    /// <summary>浏览器式导航历史（主页 / 类别页 / 工具页都算一次访问，见 <see cref="ShellLocation"/>）。</summary>
-    private readonly NavigationHistory<ShellLocation> _history = new();
+    /// <summary>当前活动标签页（每个标签页有自己的导航历史与搜索词）。</summary>
+    private ToolTab? _activeTab;
 
-    /// <summary>true = 正在按历史后退/前进，此时访问页面不要再往历史里记一条。</summary>
+    /// <summary>
+    /// 左侧两个栏的先后顺序：true = 标签栏在「功能列表」左边（标签栏后打开时默认这样，
+    /// 新栏从最左边出现、把原来的栏往右挤）；false = 功能列表在标签栏左边。
+    /// 只在本次运行里记，重启后默认标签栏在外侧。
+    /// </summary>
+    private bool _tabSidebarLeftOfSidebar = true;
+
+    /// <summary>标签页不设上限：每个标签只是一份导航状态，真正的工具视图仍由 12 个缓存槽控制。</summary>
+    /// <summary>true = 正在按历史后退 / 前进或切换标签，此时访问页面不要再往历史里记一条。</summary>
     private bool _replayingHistory;
 
     /// <summary>目录树根节点（「主页」）。</summary>
@@ -142,6 +153,12 @@ public class MainViewModel : ObservableObject
     public MaintenanceViewModel Maintenance { get; }
 
     /// <summary>
+    /// 主页设置 →「AI 设置」面板（全局 Key / 地址 / 模型 + 按工具启用列表）。
+    /// <para>列表由工具实现的 <c>IAiTool</c> 自动发现；以后新增 AI 工具不用改设置页。</para>
+    /// </summary>
+    public AiSettingsViewModel Ai { get; }
+
+    /// <summary>
     /// 全程序的全局快捷键汇总（主页设置 → 快捷键用）。
     /// <para>数据来自各工具实现的 <see cref="IShortcutProvider"/>；外壳启动时把引擎与它接上
     /// （见 <see cref="ShortcutHub"/>），工具增删快捷键后它会自己重扫。</para>
@@ -161,6 +178,9 @@ public class MainViewModel : ObservableObject
 
     /// <summary>顶部工具条的可点击面包屑（主页永远有；类别 / 工具层级按路径生成）。</summary>
     public ObservableCollection<BreadcrumbItem> Breadcrumbs { get; } = new();
+
+    /// <summary>所有打开的标签页（至少一个；顺序就是标签栏显示顺序）。</summary>
+    public ObservableCollection<ToolTab> ToolTabs { get; } = new();
 
     /// <summary>所有功能用到的标签（去重排序），用于主页“快速筛选”。</summary>
     public IReadOnlyList<string> AllTags { get; }
@@ -201,11 +221,102 @@ public class MainViewModel : ObservableObject
 
     // ---------- 浏览器式导航历史（后退 / 前进） ----------
 
-    /// <summary>能不能后退（工具条 ← 按钮的 IsEnabled；主页首次打开时为 false）。</summary>
-    public bool CanGoBack => _history.CanGoBack;
+    /// <summary>能不能后退（工具条 ← 按钮的 IsEnabled；当前标签页没有上一页时为 false）。</summary>
+    public bool CanGoBack => _activeTab?.History.CanGoBack ?? false;
 
-    /// <summary>能不能前进（工具条 → 按钮的 IsEnabled；刚正常导航时为 false）。</summary>
-    public bool CanGoForward => _history.CanGoForward;
+    /// <summary>能不能前进（工具条 → 按钮的 IsEnabled；当前标签页没有下一页时为 false）。</summary>
+    public bool CanGoForward => _activeTab?.History.CanGoForward ?? false;
+
+    /// <summary>当前活动标签页（切换标签 / 新建 / 关闭都由外壳维护）。</summary>
+    public ToolTab? ActiveTab => _activeTab;
+
+    /// <summary>标签页功能总开关（主页设置 → 界面布局 → 工具标签页，默认开）。</summary>
+    public bool ToolTabsEnabled
+    {
+        get => _shell.ToolTabsEnabled;
+        set
+        {
+            if (_shell.ToolTabsEnabled == value) return;
+            _shell.ToolTabsEnabled = value;
+            if (value && ShowSidebar && _shell.TabPlacement == ToolTabPlacement.Left)
+            {
+                // 重新打开标签栏 = 新栏从最左边出现
+                TabSidebarLeftOfSidebar = true;
+            }
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(ShowTopTabs));
+            OnPropertyChanged(nameof(ShowLeftTabs));
+            OnPropertyChanged(nameof(ToolTabSettingsEnabled));
+            OnPropertyChanged(nameof(LeftDockOrderText));
+        }
+    }
+
+    /// <summary>标签栏位置选项（上方 / 左侧）。</summary>
+    public IReadOnlyList<OptionItem<ToolTabPlacement>> ToolTabPlacementOptions { get; } = OptionItem.From(
+        (ToolTabPlacement.Top, "上方标签栏"),
+        (ToolTabPlacement.Left, "左侧标签栏"));
+
+    /// <summary>当前标签栏位置（改一下立即重排，自动保存）。</summary>
+    public OptionItem<ToolTabPlacement> SelectedToolTabPlacement
+    {
+        get => OptionItem<ToolTabPlacement>.Find(ToolTabPlacementOptions, _shell.TabPlacement)
+               ?? ToolTabPlacementOptions[0];
+        set
+        {
+            if (value is null || _shell.TabPlacement == value.Value) return;
+            _shell.TabPlacement = value.Value;
+            if (value.Value == ToolTabPlacement.Left && ShowSidebar)
+            {
+                // 切到左侧 = 标签栏刚出现，放到最左边
+                TabSidebarLeftOfSidebar = true;
+            }
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(ShowTopTabs));
+            OnPropertyChanged(nameof(ShowLeftTabs));
+            OnPropertyChanged(nameof(LeftDockOrderText));
+        }
+    }
+
+    /// <summary>顶部标签栏是否显示（总开关开 + 位置 = 上方）。</summary>
+    public bool ShowTopTabs => ToolTabsEnabled && _shell.TabPlacement == ToolTabPlacement.Top;
+
+    /// <summary>左侧标签栏是否显示（总开关开 + 位置 = 左侧）。</summary>
+    public bool ShowLeftTabs => ToolTabsEnabled && _shell.TabPlacement == ToolTabPlacement.Left;
+
+    /// <summary>设置页里标签页相关控件是否可改位置（总开关开着才让选位置）。</summary>
+    public bool ToolTabSettingsEnabled => ToolTabsEnabled;
+
+    /// <summary>左侧两个栏的先后（见 <see cref="_tabSidebarLeftOfSidebar"/>）。</summary>
+    public bool TabSidebarLeftOfSidebar
+    {
+        get => _tabSidebarLeftOfSidebar;
+        private set
+        {
+            if (Set(ref _tabSidebarLeftOfSidebar, value))
+            {
+                OnPropertyChanged(nameof(LeftDockOrderText));
+            }
+        }
+    }
+
+    /// <summary>设置页里解释左侧两个栏谁在左边的一句话。</summary>
+    public string LeftDockOrderText => ShowLeftTabs && ShowSidebar
+        ? (TabSidebarLeftOfSidebar
+            ? "当前顺序：标签栏在左，功能列表在右。"
+            : "当前顺序：功能列表在左，标签栏在右。")
+        : "";
+
+    /// <summary>是否显示顶部面包屑（主页设置里可开，默认关）。</summary>
+    public bool ShowBreadcrumb
+    {
+        get => _shell.ShowBreadcrumb;
+        set
+        {
+            if (_shell.ShowBreadcrumb == value) return;
+            _shell.ShowBreadcrumb = value;
+            OnPropertyChanged();
+        }
+    }
 
     /// <summary>当前是不是主页。</summary>
     public bool IsHomePage => _pageKind == ShellPageKind.Home;
@@ -270,6 +381,7 @@ public class MainViewModel : ObservableObject
         set
         {
             if (!Set(ref _searchText, value)) return;
+            if (_activeTab is not null) _activeTab.SearchText = value;
             OnPropertyChanged(nameof(HasSearchText));
             OnPropertyChanged(nameof(ShowTagBar));
             RefreshToolCards();
@@ -378,9 +490,19 @@ public class MainViewModel : ObservableObject
         set
         {
             if (_shell.ShowSidebar == value) return;
+            var wasVisible = _shell.ShowSidebar;
             _shell.ShowSidebar = value;
+
+            // 「后打开的栏从最左边出现」：标签栏已经开着时再打开功能列表，
+            // 功能列表放到左边、标签栏往右让。
+            if (value && !wasVisible && ShowLeftTabs)
+            {
+                TabSidebarLeftOfSidebar = false;
+            }
+
             OnPropertyChanged();
             OnPropertyChanged(nameof(ShowQuickSidebarDragHint));
+            OnPropertyChanged(nameof(LeftDockOrderText));
         }
     }
 
@@ -2348,6 +2470,15 @@ public class MainViewModel : ObservableObject
     /// <summary>点左下角迷你条 → 回到那个正在后台播放的工具。</summary>
     public RelayCommand OpenBackgroundToolCommand { get; }
 
+    /// <summary>新建一个空白标签页（主页）。</summary>
+    public RelayCommand NewTabCommand { get; }
+
+    /// <summary>切到某个标签页（参数是 <see cref="ToolTab"/>）。</summary>
+    public RelayCommand ActivateTabCommand { get; }
+
+    /// <summary>关闭某个标签页（参数是 <see cref="ToolTab"/>；关最后一个会自动补一个主页标签）。</summary>
+    public RelayCommand CloseTabCommand { get; }
+
     // ---------- 左下角迷你条（后台播放） ----------
 
     private FrameworkElement? _keptAliveView;
@@ -2480,6 +2611,15 @@ public class MainViewModel : ObservableObject
         {
             if (_keptAliveTool is { } tool) OpenTool(tool);
         });
+        NewTabCommand = new RelayCommand(_ => NewTab());
+        ActivateTabCommand = new RelayCommand(p =>
+        {
+            if (p is ToolTab tab) ActivateTab(tab);
+        });
+        CloseTabCommand = new RelayCommand(p =>
+        {
+            if (p is ToolTab tab) CloseTab(tab);
+        });
 
         // 背景图（v0.43.0）：选图 / 清除，都只改 Data\shell\background 里的那份副本
         ChooseBackgroundImageCommand = new RelayCommand(_ => ChooseBackgroundImage());
@@ -2495,9 +2635,12 @@ public class MainViewModel : ObservableObject
 
         AllTags = ToolFilter.CollectTags(_allCards);
 
+        // 主页设置 → AI 设置：全局 AI 配置 + 按工具开关（实现 IAiTool 的工具自动进来）
+        Ai = new AiSettingsViewModel(Tools);
+
         // 「清理缓存 / 重建配置」面板：功能列表按目录树顺序，外壳自己也算一个配置
         // （Config\shell\config.json 就是主页设置本身，重建它 = 主页设置恢复默认）。
-        var configTargets = new List<ToolRef> { new(ShellToolId, "主页 / 外壳设置") };
+        var configTargets = new List<ToolRef> { new(ShellToolId, "主页 / 外壳设置"), new("ai", "AI 设置") };
         configTargets.AddRange(_catalogRoot.AllTools.Select(tool => new ToolRef(tool.Id, tool.Name)));
         Maintenance = new MaintenanceViewModel(Tools.ToList(), configTargets, ResetToolConfig, OnConfigImported);
 
@@ -2509,6 +2652,15 @@ public class MainViewModel : ObservableObject
         StatusText = $"共加载 {Tools.Count} 个工具 · {_catalogRoot.Children.Count} 个类别"
                      + $" · FFmpeg：{(ffmpeg is not null ? "已找到" : "未找到（可在工具内配置）")}"
                      + $" · 数据/配置目录：{AppPaths.Root} · v{AppVersion}";
+
+        // 至少有一个标签页；第一页固定是主页。它自己带着一份导航历史，
+        // 之后新建的标签也各有一份（互不影响）。
+        var initialTab = new ToolTab();
+        initialTab.SearchText = _searchText;
+        ToolTabs.Add(initialTab);
+        _activeTab = initialTab;
+        initialTab.IsActive = true;
+        initialTab.UpdateFromLocation(ShellLocation.Home);
 
         GoHome();
 
@@ -2630,29 +2782,82 @@ public class MainViewModel : ObservableObject
         }
     }
 
-    // ---------- 浏览器式导航历史（后退 / 前进） ----------
+    // ---------- 浏览器式导航历史（每个标签页一份） ----------
 
-    /// <summary>把一次“访问页面”记进历史。重复访问当前页不会新增；在历史中间导航会截断后面的“前进”记录。</summary>
+    /// <summary>
+    /// 把一次“访问页面”记进**当前标签页**的历史。重复访问当前页不会新增；
+    /// 在历史中间导航会截断后面的“前进”记录。
+    /// </summary>
     private void RecordHistory(ShellLocation location)
     {
-        if (_replayingHistory) return;      // 按历史回放时不再记一条
-        if (!_history.Push(location)) return;
+        if (_activeTab is null) return;
+
+        // 标签标题跟着当前页走（记录 / 回放 / 切换标签都要更新）
+        _activeTab.UpdateFromLocation(location);
+
+        if (_replayingHistory)
+        {
+            NotifyHistoryChanged();
+            return;
+        }
+
+        _activeTab.History.Push(location);
+        NotifyHistoryChanged();
+    }
+
+    private void NotifyHistoryChanged()
+    {
         OnPropertyChanged(nameof(CanGoBack));
         OnPropertyChanged(nameof(CanGoForward));
+        OnPropertyChanged(nameof(ActiveTab));
     }
 
-    /// <summary>后退一格：把页面切回历史里的上一个位置（不再往历史里记）。</summary>
+    /// <summary>后退一格：把页面切回当前标签页历史里的上一个位置（不再往历史里记）。</summary>
     private void GoBack()
     {
-        if (!_history.TryGoBack(out var location)) return;
+        if (_activeTab?.History is not { } history || !history.TryGoBack(out var location)) return;
         ReplayHistory(location);
     }
 
-    /// <summary>前进一格：把页面切回历史里的下一个位置。</summary>
+    /// <summary>前进一格：把页面切回当前标签页历史里的下一个位置。</summary>
     private void GoForward()
     {
-        if (!_history.TryGoForward(out var location)) return;
+        if (_activeTab?.History is not { } history || !history.TryGoForward(out var location)) return;
         ReplayHistory(location);
+    }
+
+    /// <summary>
+    /// 给「← / → 右键菜单」用的历史项：后退菜单从最近的一页往前排，前进菜单从最近的一页往后排。
+    /// 最多取 <paramref name="max"/> 条，避免菜单长到屏幕外。
+    /// </summary>
+    public IReadOnlyList<HistoryMenuEntry> GetHistoryMenuEntries(bool forward, int max = 20)
+    {
+        var history = _activeTab?.History;
+        if (history is null || history.Index < 0) return Array.Empty<HistoryMenuEntry>();
+
+        var indices = forward
+            ? Enumerable.Range(history.Index + 1, history.Count - history.Index - 1)
+            : Enumerable.Range(0, history.Index).Reverse();
+
+        return indices.Take(Math.Max(0, max))
+            .Select(i => new HistoryMenuEntry(i, history.Entries[i]))
+            .ToList();
+    }
+
+    /// <summary>跳到当前标签页历史里的某一项（右键菜单点某一页时用）。</summary>
+    public void GoToHistoryIndex(int index)
+    {
+        var history = _activeTab?.History;
+        if (history is null || index < 0 || index >= history.Count) return;
+
+        while (history.Index > index && history.TryGoBack(out _))
+        {
+        }
+        while (history.Index < index && history.TryGoForward(out _))
+        {
+        }
+
+        if (history.Current is { } location) ReplayHistory(location);
     }
 
     /// <summary>
@@ -2664,24 +2869,7 @@ public class MainViewModel : ObservableObject
         _replayingHistory = true;
         try
         {
-            switch (location.Kind)
-            {
-                case ShellLocationKind.Home:
-                    GoHome();
-                    break;
-
-                case ShellLocationKind.Category when location.Node is { } node:
-                    NavigateToNode(node);
-                    break;
-
-                case ShellLocationKind.Tool when location.Tool is { } tool:
-                    OpenTool(tool, markUsed: false);
-                    break;
-
-                case ShellLocationKind.Settings:
-                    NavigateToSettings();
-                    break;
-            }
+            ShowLocation(location);
         }
         finally
         {
@@ -2690,6 +2878,232 @@ public class MainViewModel : ObservableObject
 
         OnPropertyChanged(nameof(CanGoBack));
         OnPropertyChanged(nameof(CanGoForward));
+    }
+
+    // ---------- 工具标签页 ----------
+
+    /// <summary>标签页数量大于 1（标签上的 ✕ / 设置页提示用）。</summary>
+    public bool HasMultipleTabs => ToolTabs.Count > 1;
+
+    /// <summary>当前是否有标签页可关闭（始终至少有一个，所以只为空时 false）。</summary>
+    public bool CanCloseActiveTab => _activeTab is not null;
+
+    /// <summary>新建一个空白标签页（主页）。</summary>
+    public void NewTab()
+    {
+        if (!ToolTabsEnabled) return;
+        CreateTabAndNavigate(ShellLocation.Home, "");
+    }
+
+    /// <summary>
+    /// 在**新标签页**打开某个页面（右键菜单 / Ctrl+左键用）。
+    /// 工具页与设置页如果已经在别的标签里，就直接切过去，避免同一个工具出现两份定时器 / 播放器。
+    /// </summary>
+    public void OpenLocationInNewTab(ShellLocation location)
+    {
+        if (location is null) return;
+        if (!ToolTabsEnabled)
+        {
+            ShowLocation(location);
+            return;
+        }
+
+        if (location.Kind is ShellLocationKind.Tool or ShellLocationKind.Settings)
+        {
+            var existing = ToolTabs.FirstOrDefault(t => t.Location.Equals(location));
+            if (existing is not null)
+            {
+                ActivateTab(existing);
+                return;
+            }
+        }
+
+        CreateTabAndNavigate(location, "");
+    }
+
+    /// <summary>关闭当前标签页（Ctrl+W）；只剩一个时自动补一个主页标签。</summary>
+    public void CloseActiveTab()
+    {
+        if (_activeTab is { } tab) CloseTab(tab);
+    }
+
+    /// <summary>按顺序切换标签页（Ctrl+Tab / Ctrl+Shift+Tab，delta = +1 / -1）。</summary>
+    public void SwitchTab(int delta)
+    {
+        if (ToolTabs.Count <= 1 || _activeTab is null) return;
+        var index = ToolTabs.IndexOf(_activeTab);
+        if (index < 0) return;
+        var next = (index + delta) % ToolTabs.Count;
+        if (next < 0) next += ToolTabs.Count;
+        ActivateTab(ToolTabs[next]);
+    }
+
+    private void CreateTabAndNavigate(ShellLocation location, string searchText)
+    {
+        var tab = new ToolTab { SearchText = searchText };
+        var insert = _activeTab is null ? ToolTabs.Count : ToolTabs.IndexOf(_activeTab) + 1;
+        insert = Math.Clamp(insert, 0, ToolTabs.Count);
+        ToolTabs.Insert(insert, tab);
+        SwitchToTab(tab, location, searchText);
+    }
+
+    private void ActivateTab(ToolTab tab)
+    {
+        if (tab is null || ReferenceEquals(tab, _activeTab) || !ToolTabs.Contains(tab)) return;
+        SwitchToTab(tab, tab.Location, tab.SearchText);
+    }
+
+    /// <summary>把活动标签切到 <paramref name="tab"/>，并按它记住的位置重建页面（不新增历史）。</summary>
+    private void SwitchToTab(ToolTab tab, ShellLocation location, string searchText)
+    {
+        _activeTab = tab;
+        foreach (var item in ToolTabs) item.IsActive = ReferenceEquals(item, tab);
+
+        _searchText = searchText ?? "";
+        OnPropertyChanged(nameof(SearchText));
+        OnPropertyChanged(nameof(HasSearchText));
+        OnPropertyChanged(nameof(ShowTagBar));
+
+        _replayingHistory = true;
+        try
+        {
+            ShowLocation(location);
+        }
+        finally
+        {
+            _replayingHistory = false;
+        }
+
+        // 新建标签时 ShowLocation 走的是“回放”分支（不记历史），这里把初始页补进去：
+        // 之后从这一页再导航，后退才有落点；切换已有标签时当前页已在历史里，Push 会自动去重。
+        if (_activeTab.History.Current is null || !_activeTab.History.Current.Equals(location))
+        {
+            _activeTab.History.Push(location);
+        }
+
+        NotifyHistoryChanged();
+        NotifyTabCollectionChanged();
+    }
+
+    /// <summary>按页面位置重建界面（切换标签 / 回放历史共用）。</summary>
+    private void ShowLocation(ShellLocation location)
+    {
+        switch (location.Kind)
+        {
+            case ShellLocationKind.Home:
+                GoHome();
+                break;
+
+            case ShellLocationKind.Category when location.Node is { } node:
+                NavigateToNode(node);
+                break;
+
+            case ShellLocationKind.Tool when location.Tool is { } tool:
+                OpenTool(tool, markUsed: false);
+                break;
+
+            case ShellLocationKind.Settings:
+                NavigateToSettings();
+                break;
+
+            default:
+                GoHome();
+                break;
+        }
+    }
+
+    private void CloseTab(ToolTab tab)
+    {
+        if (tab is null || !ToolTabs.Contains(tab)) return;
+        if (!ConfirmTabClose(tab)) return;
+
+        // 关的是当前标签：先把活动标签切到邻居；只有这一个标签时补一个新的主页标签。
+        if (ReferenceEquals(tab, _activeTab))
+        {
+            var index = ToolTabs.IndexOf(tab);
+            ToolTab? next = index + 1 < ToolTabs.Count
+                ? ToolTabs[index + 1]
+                : index > 0 ? ToolTabs[index - 1] : null;
+
+            if (next is null)
+            {
+                var replacement = new ToolTab();
+                ToolTabs.Add(replacement);
+                SwitchToTab(replacement, ShellLocation.Home, "");
+            }
+            else
+            {
+                SwitchToTab(next, next.Location, next.SearchText);
+            }
+        }
+
+        ToolTabs.Remove(tab);
+        CleanupClosedTab(tab);
+        NotifyTabCollectionChanged();
+    }
+
+    /// <summary>关闭标签前问一下工具有没有未保存的东西（只有实现了 <see cref="ICloseConfirmer"/> 的工具会弹）。</summary>
+    private bool ConfirmTabClose(ToolTab tab)
+    {
+        ToolViewModelBase? vm = null;
+
+        if (ReferenceEquals(tab, _activeTab)
+            && CurrentView is FrameworkElement activeView
+            && activeView.DataContext is ToolViewModelBase activeVm)
+        {
+            vm = activeVm;
+        }
+        else if (tab.Location.Tool is { } tool
+                 && _toolViewCache.TryGetValue(tool.Id, out var cachedView)
+                 && cachedView.DataContext is ToolViewModelBase cachedVm)
+        {
+            vm = cachedVm;
+        }
+        else if (tab.Location.Tool is { } keptTool
+                 && _keptAliveView is { } keptView
+                 && keptView.DataContext is ToolViewModelBase keptVm
+                 && string.Equals(keptVm.ToolId, keptTool.Id, StringComparison.OrdinalIgnoreCase))
+        {
+            vm = keptVm;
+        }
+
+        if (vm is not ICloseConfirmer confirmer) return true;
+
+        try
+        {
+            return confirmer.ConfirmClose();
+        }
+        catch
+        {
+            return true;   // 和程序退出时的兜底一致：确认流程出错不困住用户
+        }
+    }
+
+    /// <summary>关标签后把它的工具视图 / 后台播放清掉（别的标签还在用同一个工具时不丢缓存）。</summary>
+    private void CleanupClosedTab(ToolTab tab)
+    {
+        if (tab.Location.Tool is not { } tool) return;
+
+        var stillUsed = ToolTabs.Any(t =>
+            t.Location.Tool is { } other &&
+            string.Equals(other.Id, tool.Id, StringComparison.OrdinalIgnoreCase));
+        if (stillUsed) return;
+
+        if (_keptAliveTool is { } alive &&
+            string.Equals(alive.Id, tool.Id, StringComparison.OrdinalIgnoreCase))
+        {
+            ClearKeptAlive(stopPlayback: true);
+        }
+
+        DropCachedToolView(tool.Id);
+    }
+
+    private void NotifyTabCollectionChanged()
+    {
+        OnPropertyChanged(nameof(ToolTabs));
+        OnPropertyChanged(nameof(HasMultipleTabs));
+        OnPropertyChanged(nameof(CanCloseActiveTab));
+        OnPropertyChanged(nameof(ActiveTab));
     }
 
     /// <summary>点面包屑：主页回主页、类别进类别页、工具打开工具、主页设置进设置页。</summary>
@@ -2720,6 +3134,24 @@ public class MainViewModel : ObservableObject
         NavigateToNode(node);
         return true;
     }
+
+    /// <summary>按路径查目录节点（调试 / 标签页演示用；找不到返回 null）。</summary>
+    public ToolCatalogNode? FindCategoryNode(IEnumerable<string>? path) => _catalogRoot.FindByPath(path);
+
+    /// <summary>
+    /// 「返回上一级」对应的页面位置（右键在新标签页打开时用）：工具 → 所属类别；类别 → 父级；设置 → 主页。
+    /// </summary>
+    public ShellLocation? CurrentParentLocation => _pageKind switch
+    {
+        ShellPageKind.Tool => _currentToolNode.IsRoot
+            ? ShellLocation.Home
+            : ShellLocation.ForCategory(_currentToolNode),
+        ShellPageKind.Category => _currentNode.Parent is { } parent
+            ? (parent.IsRoot ? ShellLocation.Home : ShellLocation.ForCategory(parent))
+            : ShellLocation.Home,
+        ShellPageKind.Settings => ShellLocation.Home,
+        _ => null,
+    };
 
     /// <summary>侧边栏选中态：进入某类别子树时选中它的根类别；根层工具选中自己。</summary>
     private NavItem? FindNavItemForNode(ToolCatalogNode node)
@@ -2980,6 +3412,10 @@ public class MainViewModel : ObservableObject
         if (string.Equals(toolId, ShellToolId, StringComparison.OrdinalIgnoreCase))
         {
             RefreshAfterShellConfigReset();
+        }
+        else if (string.Equals(toolId, "ai", StringComparison.OrdinalIgnoreCase))
+        {
+            Ai.RefreshAll();   // 全局 AI 配置被重建：设置页的 Key / 模型 / 工具开关全部重读
         }
         return ok;
     }

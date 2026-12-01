@@ -18,6 +18,18 @@
         <PathGeometry x:Key="CloudPreviewShape"
                       Figures="M0,8 C0,4 4,1 8,2 C9,-1 14,-2 17,1 C20,-1 24,1 25,4 C28,4 30,6 30,8 Z" />
 
+        <!-- AI 设置区块用的小标签 / 说明样式（与工具页里的同名样式保持一致） -->
+        <Style x:Key="SettingLabelStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="CardSubTextStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+
         <!-- 一条特效参数滑块（自动 / 点击两张卡共用）：名称 + 当前值 + 滑块 + 一句说明。
              只会在勾选了所属特效时被渲染出来（外层用 Visibility 控制），所以这里不再做置灰。 -->
         <DataTemplate x:Key="EffectSliderTemplate">
@@ -91,7 +103,7 @@
                     </StackPanel>
                     <TextBlock FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,6,0,0"
                                TextWrapping="Wrap"
-                               Text="外壳自己的设置：外观模式（深色 / 浅色 / 跟随系统）、界面风格（默认 / 液态玻璃 / 毛玻璃 / 亚克力 / 道系 / 云间天上）与配色、右键菜单（模糊材质 / 模糊度 / 出现效果）、渲染显卡（GPU，决定云朵 / 动画用哪块卡）、窗口背景图、主页显示、鼠标自动 / 点击特效（含数量 / 范围 / 半径滑块）、粒子颜色、窗口与托盘、开机自启、打开方式关联；最下面是清理缓存与重建配置（恢复默认设置）。改一下立即生效并自动保存。" />
+                               Text="外壳自己的设置：AI 设置（全程序共用 API Key / 模型 / 按工具启用）、外观模式（深色 / 浅色 / 跟随系统）、界面风格（默认 / 液态玻璃 / 毛玻璃 / 亚克力 / 道系 / 云间天上）与配色、右键菜单（模糊材质 / 模糊度 / 出现效果）、渲染显卡（GPU，决定云朵 / 动画用哪块卡）、窗口背景图、主页显示、鼠标自动 / 点击特效（含数量 / 范围 / 半径滑块）、粒子颜色、窗口与托盘、开机自启、打开方式关联；最下面是清理缓存与重建配置（恢复默认设置）。改一下立即生效并自动保存。" />
                 </StackPanel>
                 <Button Grid.Column="1" Content="返回主页" Style="{StaticResource SecondaryButtonStyle}"
                         VerticalAlignment="Top" Command="{Binding GoHomeCommand}" ToolTip="回到主页（也可以点面包屑的「🏠 主页」或后退按钮）" />
@@ -842,6 +854,153 @@
                 </StackPanel>
             </Border>
 
+            <!-- ===== AI 设置（v1.51.0：全程序共用 API Key / 地址 / 模型 + 按工具启用） ===== -->
+            <TextBlock Text="AI 设置" FontSize="13" FontWeight="SemiBold"
+                       Foreground="{DynamicResource AccentBrush}" Margin="0,22,0,0" />
+            <Border Style="{StaticResource CardStyle}" Margin="0,10,0,0" Padding="16,14">
+                <StackPanel>
+                    <TextBlock FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"
+                               TextWrapping="Wrap"
+                               Text="全程序共用一套 AI 接入：这里填一次 API Key / 接口地址 / 模型，所有有 AI 功能的工具都能用，以后新增的 AI 工具也会自动出现在下面的开关列表里。Key 只在本机用 Windows DPAPI 加密保存（换 Windows 用户 / 换电脑要重填），不会随配置导出。" />
+
+                    <CheckBox Content="启用 AI 功能（全程序总开关）" Style="{StaticResource CheckBoxStyle}"
+                              Margin="0,12,0,0" IsChecked="{Binding Ai.Enabled, Mode=TwoWay}"
+                              ToolTip="关掉后所有工具的 AI 功能都不可用；单个工具还可以在下面单独关" />
+                    <TextBlock Text="{Binding Ai.StatusText}" FontSize="11.5"
+                               Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap" Margin="0,6,0,0" />
+
+                    <TextBlock Text="API Key" FontSize="12.5" FontWeight="SemiBold" Margin="0,14,0,4" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <PasswordBox x:Name="AiApiKeyBox" Width="320" Height="28" Padding="8,0" FontSize="12"
+                                     HorizontalAlignment="Left" VerticalContentAlignment="Center"
+                                     Background="{DynamicResource InputBackgroundBrush}"
+                                     Foreground="{DynamicResource TextPrimaryBrush}"
+                                     BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                                     Loaded="OnAiApiKeyBoxLoaded"
+                                     PasswordChanged="OnAiApiKeyBoxChanged"
+                                     ToolTip="DeepSeek / OpenAI 兼容服务的 API Key；只存本机 DPAPI 密文" />
+                        <Button Grid.Column="1" Content="清除" Style="{StaticResource SecondaryButtonStyle}"
+                                HorizontalAlignment="Left" Margin="8,0,0,0" Padding="12,4" FontSize="11.5"
+                                Click="OnAiClearApiKeyClick"
+                                Command="{Binding Ai.ClearApiKeyCommand}"
+                                ToolTip="清掉已保存的 Key（所有 AI 功能都会停止调用）" />
+                    </Grid>
+                    <TextBlock Text="{Binding Ai.KeyMaskText}" FontSize="11"
+                               Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,3,0,0" />
+
+                    <Grid Margin="0,8,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="88" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="接口地址" Style="{StaticResource SettingLabelStyle}" />
+                        <TextBox Grid.Column="1" Height="28" FontSize="12"
+                                 Style="{StaticResource TextBoxStyle}"
+                                 Text="{Binding Ai.BaseUrl, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                 ToolTip="默认 https://api.deepseek.com；走代理 / 中转 / 本地 OpenAI 兼容服务时改这里" />
+                    </Grid>
+                    <Grid Margin="0,6,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="88" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="模型" Style="{StaticResource SettingLabelStyle}" />
+                        <TextBox Grid.Column="1" Height="28" FontSize="12"
+                                 Style="{StaticResource TextBoxStyle}"
+                                 Text="{Binding Ai.Model, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                 ToolTip="默认 deepseek-flash；也可填 deepseek-v4-pro 或其它服务商模型名" />
+                    </Grid>
+
+                    <Grid Margin="0,6,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="88" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="思考强度" Style="{StaticResource SettingLabelStyle}" />
+                        <ComboBox Grid.Column="1" Width="168" Height="28" HorizontalAlignment="Left"
+                                  ItemsSource="{Binding Ai.ThinkingOptions}" DisplayMemberPath="Label"
+                                  SelectedItem="{Binding Ai.SelectedThinking, Mode=TwoWay}"
+                                  Style="{StaticResource ComboBoxStyle}"
+                                  ToolTip="默认关闭（最省 token）；低 / 中 / 高 = 打开思考，回复更聪明但更费钱" />
+                        <TextBlock Grid.Column="2" Text="token 预算" Style="{StaticResource SettingLabelStyle}" Margin="20,0,8,0" />
+                        <TextBox Grid.Column="3" Width="90" Height="28" FontSize="12" TextAlignment="Center"
+                                 HorizontalAlignment="Left"
+                                 Style="{StaticResource TextBoxStyle}"
+                                 Text="{Binding Ai.MaxTokens, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                 ToolTip="单次请求最大 token（1 ~ 32768，默认 400）" />
+                    </Grid>
+
+                    <Grid Margin="0,6,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="88" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="temperature" Style="{StaticResource SettingLabelStyle}" />
+                        <TextBox Grid.Column="1" Width="90" Height="28" FontSize="12" TextAlignment="Center"
+                                 Style="{StaticResource TextBoxStyle}"
+                                 Text="{Binding Ai.Temperature, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                 ToolTip="0 ~ 2，默认 0.7；越高越发散，做文件分析建议 0.2 ~ 0.7" />
+                        <TextBlock Grid.Column="2" Text="分析 / 整理类任务建议低一些" Style="{StaticResource CardSubTextStyle}"
+                                   VerticalAlignment="Center" Margin="10,0,0,0" />
+                    </Grid>
+
+                    <CheckBox Content="AI 分析时允许联网搜索补充资料（更准，但会慢一点）"
+                              Style="{StaticResource CheckBoxStyle}" Margin="0,10,0,0"
+                              IsChecked="{Binding Ai.WebSearchEnabled, Mode=TwoWay}"
+                              ToolTip="只搜索公开资料帮助识别文件夹 / 软件；不会上传你的文件内容" />
+
+                    <WrapPanel Margin="0,10,0,0">
+                        <Button Content="🔌 测试连接" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,10,6"
+                                Command="{Binding Ai.TestConnectionCommand}"
+                                IsEnabled="{Binding Ai.IsTesting, Converter={StaticResource InverseBoolConverter}}"
+                                ToolTip="发一条极短请求验证 Key / 地址 / 模型是否可用" />
+                        <TextBlock Text="{Binding Ai.TestResultText}" Style="{StaticResource CardSubTextStyle}"
+                                   MaxWidth="520" VerticalAlignment="Center" Margin="0,0,0,6" />
+                    </WrapPanel>
+
+                    <Separator Margin="0,10,0,10" Background="{DynamicResource BorderBrush}" />
+                    <TextBlock Text="按工具启用" FontSize="12.5" FontWeight="SemiBold" />
+                    <TextBlock FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}"
+                               TextWrapping="Wrap" Margin="0,4,0,6"
+                               Text="下面只列出当前有 AI 功能的工具；关掉某个工具后，它不会再调用 AI（设置仍在，重新打开即可恢复）。新装的 AI 工具会自动出现在这里。" />
+
+                    <ItemsControl ItemsSource="{Binding Ai.ToolItems}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{DynamicResource InputBackgroundBrush}"
+                                        CornerRadius="{DynamicResource ControlCornerRadius}"
+                                        Padding="12,9" Margin="0,0,0,6">
+                                    <StackPanel>
+                                        <CheckBox Style="{StaticResource CheckBoxStyle}"
+                                                  IsChecked="{Binding IsEnabled, Mode=TwoWay}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="{Binding ToolName}" FontSize="12.5" FontWeight="SemiBold"
+                                                           VerticalAlignment="Center" />
+                                                <TextBlock Text=" · " FontSize="12.5" VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource TextSecondaryBrush}" />
+                                                <TextBlock Text="{Binding FeatureName}" FontSize="12"
+                                                           VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource AccentBrush}" />
+                                            </StackPanel>
+                                        </CheckBox>
+                                        <TextBlock Text="{Binding FeatureDescription}" FontSize="11"
+                                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                                   TextWrapping="Wrap" Margin="25,2,0,0" />
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
             <!-- ===== 清理缓存（v0.39.0；列表由 Core/Maintenance 按已发现工具现算，新工具自动加入） ===== -->
             <TextBlock Text="清理缓存" FontSize="13" FontWeight="SemiBold"
                        Foreground="{DynamicResource AccentBrush}" Margin="0,22,0,0" />
@@ -1071,6 +1230,43 @@
                     <TextBlock Text="{Binding QuickSidebarSummary}" FontSize="11"
                                Foreground="{DynamicResource FaintTextBrush}" TextWrapping="Wrap" Margin="0,6,0,0" />
 
+                    <!-- 工具标签页：默认开启、默认在上方；关闭后面包屑可以单独打开 -->
+                    <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource SeparatorBrush}"
+                            Margin="0,16,0,0" Padding="0,14,0,0">
+                        <StackPanel>
+                            <TextBlock Text="工具标签页" FontSize="12.5" FontWeight="SemiBold" />
+                            <TextBlock FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}"
+                                       TextWrapping="Wrap" Margin="0,5,0,0"
+                                       Text="开启后，主页卡片 / 分类卡片 / 左侧导航都可以在独立标签页里打开；右键菜单有「在新标签页打开」，按住 Ctrl 再左键也可以。Ctrl+T 新建、Ctrl+W 关闭、Ctrl+Tab 切换。改一下立即生效，不需要重启。" />
+
+                            <CheckBox Content="启用工具标签页" Style="{StaticResource CheckBoxStyle}"
+                                      IsChecked="{Binding ToolTabsEnabled}" Margin="0,12,0,0"
+                                      ToolTip="默认开启。关闭后回到单页模式；已经打开的标签会保留，重新打开这个开关还能看到。" />
+
+                            <StackPanel Orientation="Horizontal" Margin="0,10,0,0"
+                                        IsEnabled="{Binding ToolTabSettingsEnabled}">
+                                <TextBlock Text="标签栏位置" VerticalAlignment="Center" FontSize="11.5"
+                                           Foreground="{DynamicResource TextSecondaryBrush}" />
+                                <ComboBox ItemsSource="{Binding ToolTabPlacementOptions}"
+                                          SelectedItem="{Binding SelectedToolTabPlacement}"
+                                          DisplayMemberPath="Label" Style="{StaticResource ComboBoxStyle}"
+                                          MinWidth="130" Margin="12,0,0,0"
+                                          ToolTip="上方：和浏览器标签一样排在 ← / → 同一行；左侧：竖排在功能列表左边，两个栏各自可以拖宽" />
+                            </StackPanel>
+
+                            <TextBlock Text="{Binding LeftDockOrderText}" FontSize="11"
+                                       Foreground="{DynamicResource FaintTextBrush}" TextWrapping="Wrap"
+                                       Margin="0,6,0,0" />
+
+                            <CheckBox Content="显示顶部面包屑（默认关闭）" Style="{StaticResource CheckBoxStyle}"
+                                      IsChecked="{Binding ShowBreadcrumb}" Margin="0,10,0,0"
+                                      ToolTip="标签页已经显示当前页面名称；需要「主页 › 类别 › 工具」这层面包屑时再打开" />
+                            <TextBlock FontSize="11" Foreground="{DynamicResource FaintTextBrush}"
+                                       TextWrapping="Wrap" Margin="0,6,0,0"
+                                       Text="面包屑默认收起，给标签栏腾出空间。打开后它会显示在 ← / → 那一行的下面，当前层级仍然高亮。" />
+                        </StackPanel>
+                    </Border>
+
                     <Grid Margin="0,12,0,0">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
@@ -1133,7 +1329,7 @@
             </Border>
 
             <TextBlock FontSize="11" Foreground="{DynamicResource FaintTextBrush}" TextWrapping="Wrap" Margin="0,14,0,0"
-                       Text="主页设置只影响外壳本身（外观模式、界面风格、配色方案、渲染显卡、主页显示、自动 / 点击特效、粒子颜色、关闭行为等）；各功能自己的选项在对应功能页面里，也可以在「重建配置」里一键恢复默认。" />
+                       Text="主页设置集中管理外壳本身与全程序共用能力：AI 设置、外观模式、界面风格、配色方案、渲染显卡、主页显示、自动 / 点击特效、粒子颜色、关闭行为等；各功能自己的业务选项在对应功能页面里，也可以在「重建配置」里一键恢复默认。" />
 
             <Button Content="返回主页" Style="{StaticResource SecondaryButtonStyle}"
                     HorizontalAlignment="Left" Margin="0,18,0,0" Command="{Binding GoHomeCommand}" />

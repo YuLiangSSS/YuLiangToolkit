@@ -10,8 +10,8 @@
 | 技术栈 | Windows 10 2004+ + .NET 9（主程序 / 自检 `net9.0-windows10.0.19041.0`，工具库 `net9.0-windows`）+ WPF + 手写 MVVM；第三方库 / 许可证见 [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md)；PDF 渲染用系统 `Windows.Data.Pdf` |
 | 主程序 | 根目录 `YuLiangTookit.csproj`（少一个 `l` 是历史拼写）：标题栏 / 主页 / 类别页 / 面包屑、六套主题、背景图、粒子 |
 | 核心库 | `src/YuLiangToolkit.Core/`：工具契约 / MVVM / 存储 / 配置 / 维护 / OOXML / FFmpeg / 粒子 / TCP 房间 |
-| 功能 | 62 个（52 个 `Tools.*` 项目，主页 13 个分类：媒体 / 文档 / 文件 / 网络 / 桌面 / 系统 / 时间 / 数学 / 生活 / 音游工具 / 棋牌 / 游戏 / 开发）；完整清单见 [`docs/README.md`](docs/README.md)，分类元数据在 `Models/ShellCategories.cs` |
-| 自检 | `tests/YuLiangToolkit.FrameworkSelfCheck/`：6925 项（66 组），退出码 0 = 通过（按分组跑） |
+| 功能 | 63 个（53 个 `Tools.*` 项目，主页 13 个分类：媒体 / 文档 / 文件 / 网络 / 桌面 / 系统 / 时间 / 数学 / 生活 / 音游工具 / 棋牌 / 游戏 / 开发）；完整清单见 [`docs/README.md`](docs/README.md)，分类元数据在 `Models/ShellCategories.cs` |
+| 自检 | `tests/YuLiangToolkit.FrameworkSelfCheck/`：6988 项（68 组），退出码 0 = 通过（按分组跑） |
 | 数据 | **在 exe 旁边**（`bin\Debug\net9.0-windows10.0.19041.0\Data`、`Config`、`Cache`）；仓库根同名目录只有说明 |
 
 ## 开工 / 收尾（硬性）

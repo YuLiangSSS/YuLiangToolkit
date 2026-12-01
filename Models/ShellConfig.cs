@@ -279,6 +279,28 @@ public sealed class ShellConfig : ToolConfig
     /// </summary>
     public bool ShowSidebar { get; set; } = true;
 
+    // ---------- 工具标签页（v1.50.0） ----------
+
+    /// <summary>
+    /// 是否启用工具标签页（「主页设置 → 界面布局 → 工具标签页」，默认 <c>true</c>）。
+    /// <para>开启后，工具 / 分类页可以放在多个标签里；关闭后回到单页模式。
+    /// 标签栏本身是外壳级的，改一下立即生效，不需要重启。</para>
+    /// </summary>
+    public bool ToolTabsEnabled { get; set; } = true;
+
+    /// <summary>
+    /// 标签栏摆放位置（默认 <see cref="ToolTabPlacement.Top"/> 上方；可选左侧竖栏）。
+    /// 只有 <see cref="ToolTabsEnabled"/> = true 时生效。
+    /// </summary>
+    public ToolTabPlacement TabPlacement { get; set; } = ToolTabPlacement.Top;
+
+    /// <summary>
+    /// 是否在顶部显示面包屑（主页 › 类别 › 工具）。
+    /// <para>默认 <c>false</c>：有标签页之后面包屑比较占地方，默认收起；
+    /// 需要时可在「主页设置 → 界面布局」打开。老配置没有这个字段时也按关闭处理。</para>
+    /// </summary>
+    public bool ShowBreadcrumb { get; set; }
+
     /// <summary>
     /// 左侧是否启用「快捷功能栏」（「主页设置 → 界面布局」，默认 <c>false</c> = 原来的全功能列表）。
     /// <para>启用后侧边栏只显示「首页 + 用户自己放进来的工具」，顺序也由用户决定：

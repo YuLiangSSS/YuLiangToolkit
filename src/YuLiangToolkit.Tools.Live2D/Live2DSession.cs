@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using CoreAi = YuLiangToolkit.Core.AI;
 using YuLiangToolkit.Tools.Live2D.Ai;
 using YuLiangToolkit.Tools.Live2D.Audio;
 using YuLiangToolkit.Tools.Live2D.Play;
@@ -429,13 +430,21 @@ public sealed class Live2DSession
         RaiseAiChatStateChanged();
     }
 
-    /// <summary>设置 DeepSeek API Key（空白 = 清除；落盘走 DPAPI 密文）。</summary>
+    /// <summary>设置 DeepSeek API Key（空白 = 清除；落盘走 DPAPI 密文）。全局 AI 已启用时写入全局设置。</summary>
     public void SetAiApiKey(string? plainKey)
     {
         var vm = EnsureViewModel();
         var plain = (plainKey ?? "").Trim();
-        vm.Cfg.AiApiKeyProtected = plain.Length == 0 ? "" : AiSecretStore.Protect(plain);
-        SaveConfigNow();
+        if (CoreAi.AiRuntime.Config.Enabled)
+        {
+            CoreAi.AiRuntime.Config.ApiKeyProtected = plain.Length == 0 ? "" : CoreAi.AiKeyProtector.Protect(plain);
+            CoreAi.AiRuntime.Save();
+        }
+        else
+        {
+            vm.Cfg.AiApiKeyProtected = plain.Length == 0 ? "" : AiSecretStore.Protect(plain);
+            SaveConfigNow();
+        }
         if (_aiChat is not null)
         {
             _aiChat.ApplySettings();
@@ -446,11 +455,17 @@ public sealed class Live2DSession
         RaiseAiChatStateChanged();
     }
 
-    /// <summary>取回明文 API Key（解不开 / 没填返回空串）。</summary>
+    /// <summary>
+    /// 取回明文 API Key：优先用「主页设置 → AI 设置」里的全局 Key；全局没填时兼容旧版
+    /// Live2D 自己的配置（老用户升级不丢 Key）。总开关 / 本工具开关关着时返回空串 = AI 不可用。
+    /// </summary>
     public string GetAiApiKey()
     {
         try
         {
+            if (!CoreAi.AiRuntime.IsToolEnabled("live2d")) return "";
+            var global = CoreAi.AiRuntime.GetApiKey();
+            if (!string.IsNullOrWhiteSpace(global)) return global;
             return AiSecretStore.Unprotect(_viewModel?.Cfg.AiApiKeyProtected);
         }
         catch
@@ -3630,15 +3645,35 @@ public sealed class Live2DSession
         return service;
     }
 
-    /// <summary>当前配置 → 请求参数（Key 解密；地址 / 模型空值回默认；token 预算夹取）。</summary>
+    /// <summary>
+    /// 当前配置 → 请求参数：优先用全局 AI 设置（主页设置 → AI 设置）；总开关 / 本工具开关关着时
+    /// Key 为空（聊天会走离线兜底）。全局没填 Key 时兼容旧版 Live2D 自己的配置。
+    /// </summary>
     private AiRequestOptions BuildAiRequestOptions()
     {
         var cfg = _viewModel?.Cfg;
+        var toolEnabled = CoreAi.AiRuntime.IsToolEnabled("live2d");
+        var globalKey = toolEnabled ? CoreAi.AiRuntime.GetApiKey() : "";
+
+        if (!string.IsNullOrWhiteSpace(globalKey))
+        {
+            var global = CoreAi.AiRuntime.CreateOptions("live2d");
+            return new AiRequestOptions
+            {
+                ApiKey = global.ApiKey,
+                BaseUrl = global.BaseUrl,
+                Model = global.Model,
+                Thinking = MapGlobalThinking(global.Thinking),
+                MaxTokens = Math.Clamp(global.MaxTokens, 40, 1000),
+                JsonOutput = true,
+            };
+        }
+
         var baseUrl = cfg?.AiBaseUrl?.Trim();
         var model = cfg?.AiModel?.Trim();
         return new AiRequestOptions
         {
-            ApiKey = GetAiApiKey(),
+            ApiKey = toolEnabled ? AiSecretStore.Unprotect(cfg?.AiApiKeyProtected) : "",
             BaseUrl = string.IsNullOrWhiteSpace(baseUrl) ? AiRequestOptions.DefaultBaseUrl : baseUrl,
             Model = string.IsNullOrWhiteSpace(model) ? AiRequestOptions.DefaultModel : model,
             Thinking = AiThinkingLevels.FromConfig(cfg?.AiThinkingLevel),
@@ -3646,6 +3681,15 @@ public sealed class Live2DSession
             JsonOutput = true,
         };
     }
+
+    /// <summary>Core 的思考枚举 → Live2D 旧版枚举（两套取值一样，保持边界清晰）。</summary>
+    private static AiThinkingLevel MapGlobalThinking(CoreAi.AiThinkingLevel level) => level switch
+    {
+        CoreAi.AiThinkingLevel.Low => AiThinkingLevel.Low,
+        CoreAi.AiThinkingLevel.Medium => AiThinkingLevel.Medium,
+        CoreAi.AiThinkingLevel.High => AiThinkingLevel.High,
+        _ => AiThinkingLevel.Off,
+    };
 
     /// <summary>当前配置 → 人格 / 称呼 / 属性 / 自我设定（自定义称呼、自称优先）。</summary>
     private AiPersonaSettings BuildAiPersonaSettings()

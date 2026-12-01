@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Threading;
+using YuLiangToolkit.Core.AI;
 using YuLiangToolkit.Core.Configuration;
 using YuLiangToolkit.Core.Input;
 using YuLiangToolkit.Core.Tools;
@@ -19,7 +20,7 @@ namespace YuLiangToolkit.Tools.Live2D;
 /// 等 Dispatcher 空闲后再创建会话 / 加载模型 / 显示桌宠 —— 构造函数里不做任何耗时操作。
 /// 开发调试截图（环境变量 <c>YLT_LIVE2D_SHOT_PET</c>）也走同一条延迟回调，强制放出桌宠。</para>
 /// </summary>
-public sealed class Live2DTool : ITool, IShortcutProvider
+public sealed class Live2DTool : ITool, IAiTool, IShortcutProvider
 {
     /// <summary>功能 Id（= Data / Config 下的小文件夹名，也是自检组名）。</summary>
     public const string ToolId = "live2d";
@@ -89,6 +90,12 @@ public sealed class Live2DTool : ITool, IShortcutProvider
     };
 
     public int Order => 160;
+
+    /// <inheritdoc />
+    public string AiFeatureName => "AI 聊天 · 好感度";
+
+    /// <inheritdoc />
+    public string AiFeatureDescription => "桌宠聊天、主动搭话、情绪 / 动作联动与好感度系统（使用主页设置 → AI 设置里的全局 API）";
 
     public FrameworkElement CreateView()
     {

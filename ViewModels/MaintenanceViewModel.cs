@@ -399,7 +399,7 @@ public sealed class MaintenanceViewModel : ObservableObject
 
     /// <summary>
     /// 「导出配置…」：选个保存位置，把当前所有设置配置 + 个人数据（表情图 / 背景图 / 图标…）打包成 zip。
-    /// 含凭据的三份配置（邮箱授权码 / Spug 推送地址 / osu! 客户端密钥）按约定不进包。
+    /// 含凭据的四份配置（AI Key / 邮箱授权码 / Spug 推送地址 / osu! 客户端密钥）按约定不进包。
     /// </summary>
     private void ExportConfig()
     {
@@ -425,7 +425,7 @@ public sealed class MaintenanceViewModel : ObservableObject
         ArchiveStatusText = $"已导出 {result.ConfigFileCount} 项配置"
                             + (result.DataFileCount > 0 ? $" + {result.DataFileCount} 个图片 / 数据文件" : "")
                             + $"（{FormatSize(result.ZipBytes)}）：{Path.GetFileName(dialog.FileName)}"
-                            + "（含凭据的邮箱 / Spug / osu! 配置未导出）";
+                            + "（含凭据的 AI / 邮箱 / Spug / osu! 配置未导出）";
     }
 
     /// <summary>
@@ -469,7 +469,7 @@ public sealed class MaintenanceViewModel : ObservableObject
         details.AppendLine();
         details.AppendLine("导入是覆盖式的：包里有的配置会盖掉本地同名功能设置（先在这个弹框点确定才开始写）。");
         details.AppendLine("图片不会覆盖本地同名文件，重名的会自动编号成「名字 (1)」保留两份。");
-        details.AppendLine("含凭据的配置（邮箱授权码 / Spug 推送地址 / osu! 密钥）两个方向都不参与。");
+        details.AppendLine("含凭据的配置（AI Key / 邮箱授权码 / Spug 推送地址 / osu! 密钥）两个方向都不参与。");
 
         if (!Confirm(details.ToString(), "导入配置")) return;
 
@@ -504,6 +504,7 @@ public sealed class MaintenanceViewModel : ObservableObject
     {
         if (string.IsNullOrWhiteSpace(id)) return "";
         if (id.Equals("shell", StringComparison.OrdinalIgnoreCase)) return "主页 / 外壳设置";
+        if (id.Equals("ai", StringComparison.OrdinalIgnoreCase)) return "AI 设置";
         if (id.Equals("layout", StringComparison.OrdinalIgnoreCase)) return "界面布局";
         return _configTargets.FirstOrDefault(target => string.Equals(target.Id, id, StringComparison.OrdinalIgnoreCase)).Name
                ?? _tools.FirstOrDefault(tool => string.Equals(tool.Id, id, StringComparison.OrdinalIgnoreCase))?.Name

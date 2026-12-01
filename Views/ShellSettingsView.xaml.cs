@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
+using YuLiangToolkit.App.ViewModels;
 
 namespace YuLiangToolkit.App.Views;
 
@@ -23,6 +24,8 @@ namespace YuLiangToolkit.App.Views;
 /// </summary>
 public partial class ShellSettingsView : UserControl
 {
+    private bool _syncingAiApiKey;
+
     public ShellSettingsView()
     {
         InitializeComponent();
@@ -59,6 +62,33 @@ public partial class ShellSettingsView : UserControl
                     : offset);
             }
         }));
+    }
+
+    /// <summary>
+    /// AI 设置的 API Key 输入框：PasswordBox 不支持绑定，页面加载时从 ViewModel 灌入一次明文。
+    /// </summary>
+    private void OnAiApiKeyBoxLoaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is not PasswordBox box || DataContext is not MainViewModel viewModel) return;
+        _syncingAiApiKey = true;
+        try { box.Password = viewModel.Ai.ApiKey; }
+        finally { _syncingAiApiKey = false; }
+    }
+
+    /// <summary>用户改 API Key：写回 ViewModel（保存时会转 DPAPI 密文）。</summary>
+    private void OnAiApiKeyBoxChanged(object sender, RoutedEventArgs e)
+    {
+        if (_syncingAiApiKey) return;
+        if (sender is not PasswordBox box || DataContext is not MainViewModel viewModel) return;
+        viewModel.Ai.ApiKey = box.Password;
+    }
+
+    /// <summary>点「清除」时把输入框也清空（命令负责清配置）。</summary>
+    private void OnAiClearApiKeyClick(object sender, RoutedEventArgs e)
+    {
+        _syncingAiApiKey = true;
+        try { AiApiKeyBox.Password = ""; }
+        finally { _syncingAiApiKey = false; }
     }
 
     /// <summary>

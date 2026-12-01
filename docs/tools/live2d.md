@@ -793,6 +793,8 @@ Windows 自带摄像头与 FaceAnalysis API（不录像、不存画面）。联�
 
 ### DeepSeek 接入设置
 
+> **v1.51.0 起**：AI 的 API Key / 接口地址 / 模型 / 思考强度 / token 预算优先使用**主页设置 → AI 设置**里的全局配置；本页下面的同名项保留作旧版兼容（全局已填 Key 时以全局为准）。全局 AI 总开关或「按工具启用」里关掉 Live2D 后，聊天会退回离线兜底。详见 [ai-settings.md](ai-settings.md)。
+
 | 设置 | 默认 | 说明 |
 | --- | --- | --- |
 | **API Key** | 空 | 只存本机 DPAPI 密文（`dpapi:` 开头）；换 Windows 用户 / 换机器会解不开，重新填一次即可；空 = 离线兜底 |

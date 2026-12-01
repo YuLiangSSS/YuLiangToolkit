@@ -15,7 +15,10 @@
         FontFamily="Microsoft YaHei UI, Segoe UI"
         UseLayoutRounding="True"
         TextOptions.TextFormattingMode="Display"
-        WindowStartupLocation="Manual">
+        WindowStartupLocation="Manual"
+        PreviewKeyDown="OnShellPreviewKeyDown"
+        PreviewMouseLeftButtonDown="OnShellPreviewMouseLeftButtonDown"
+        PreviewMouseRightButtonDown="OnShellPreviewMouseRightButtonDown">
     <!-- 自定义窗口框架：CaptionHeight=0（整窗为客户区，窗口按钮必然可点），
          标题栏拖拽/双击最大化由代码手动处理；边缘缩放仍由 ResizeBorderThickness 提供 -->
     <shell:WindowChrome.WindowChrome>
@@ -37,6 +40,138 @@
                 </Trigger>
             </Style.Triggers>
         </Style>
+
+        <!-- 顶部 / 左侧标签页：整块标签的主按钮（透明底，选中态由外层 Border 画） -->
+        <Style x:Key="TabStripButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+            <Setter Property="Padding" Value="10,6,26,6" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}"
+                                CornerRadius="7" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource CardHoverBackgroundBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.78" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 标签上的小 ✕：只占 18×18，悬停才亮红 -->
+        <Style x:Key="TabStripCloseButtonStyle" TargetType="Button">
+            <Setter Property="Width" Value="18" />
+            <Setter Property="Height" Value="18" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="FontSize" Value="9" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="HorizontalAlignment" Value="Right" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="4">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource DangerBrush}" />
+                                <Setter Property="Foreground" Value="White" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.7" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 顶部标签（横向，最小 120、最大 220，内容超长省略） -->
+        <DataTemplate x:Key="TopTabItemTemplate">
+            <Border x:Name="TabRoot" MinWidth="120" MaxWidth="220" Margin="0,0,6,0"
+                    BorderThickness="1" CornerRadius="8"
+                    ToolTip="{Binding ToolTip}">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Background" Value="Transparent" />
+                        <Setter Property="BorderBrush" Value="Transparent" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                <Setter Property="Background" Value="{DynamicResource SidebarItemSelectedBackgroundBrush}" />
+                                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <Grid>
+                    <Button Style="{StaticResource TabStripButtonStyle}"
+                            Command="{Binding DataContext.ActivateTabCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                            CommandParameter="{Binding}">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Emoji}" FontSize="13" Margin="0,0,7,0" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding Title}" FontSize="11.5" VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" MaxWidth="150" />
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource TabStripCloseButtonStyle}" Content="✕"
+                            Margin="0,0,7,0"
+                            Command="{Binding DataContext.CloseTabCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                            CommandParameter="{Binding}" ToolTip="关闭标签页 (Ctrl+W)" />
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <!-- 左侧标签（纵向，整行铺满；图标 + 标题 + ✕） -->
+        <DataTemplate x:Key="LeftTabItemTemplate">
+            <Border x:Name="TabRoot" Margin="8,2" MinHeight="34" CornerRadius="8"
+                    BorderThickness="1"
+                    ToolTip="{Binding ToolTip}">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Background" Value="Transparent" />
+                        <Setter Property="BorderBrush" Value="Transparent" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                <Setter Property="Background" Value="{DynamicResource SidebarItemSelectedBackgroundBrush}" />
+                                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <Grid>
+                    <Button Style="{StaticResource TabStripButtonStyle}" Padding="9,5,26,5"
+                            HorizontalContentAlignment="Stretch"
+                            Command="{Binding DataContext.ActivateTabCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                            CommandParameter="{Binding}">
+                        <DockPanel LastChildFill="True">
+                            <TextBlock DockPanel.Dock="Left" Text="{Binding Emoji}" FontSize="13"
+                                       Width="24" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding Title}" FontSize="11.5" VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" />
+                        </DockPanel>
+                    </Button>
+                    <Button Style="{StaticResource TabStripCloseButtonStyle}" Content="✕"
+                            Margin="0,0,6,0"
+                            Command="{Binding DataContext.CloseTabCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                            CommandParameter="{Binding}" ToolTip="关闭标签页 (Ctrl+W)" />
+                </Grid>
+            </Border>
+        </DataTemplate>
     </Window.Resources>
 
     <!-- 最外层容器：只做两件事 ——
@@ -115,33 +250,80 @@
                 </Grid>
             </Border>
 
-            <!-- 工具条：浏览器式「← 后退 / → 前进」+ 可点击分层面包屑（主页 > 类别 > … > 工具） -->
+            <!-- 工具条：浏览器式「← 后退 / → 前进 / 主页」+ 顶部标签栏（可关）+ 可选面包屑。
+                 ← / → 右键会弹出这个标签页自己的浏览历史（和 Chrome 一样）。 -->
             <Border Grid.Row="1" Background="{DynamicResource HeaderBackgroundBrush}"
-                    BorderBrush="{DynamicResource SeparatorBrush}" BorderThickness="0,1,0,1" Padding="16,8">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
+                    BorderBrush="{DynamicResource SeparatorBrush}" BorderThickness="0,1,0,1" Padding="16,6">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
 
-                    <!-- 后退 / 前进：按「访问顺序」在主页 / 类别页 / 工具页之间跳，和浏览器一样；
-                         没有可回退 / 前进的页面时按钮变灰（IsEnabled 绑 CanGoBack / CanGoForward）。
-                         全屏时整行被藏掉，逻辑不受影响 -->
-                    <StackPanel Grid.Column="0" Orientation="Horizontal" Margin="0,0,12,0">
-                        <Button Content="←" Style="{StaticResource SecondaryButtonStyle}"
-                                Command="{Binding GoBackCommand}" IsEnabled="{Binding CanGoBack}"
-                                Width="34" Height="30" Padding="0" FontSize="15" Margin="0,0,6,0"
-                                ToolTip="后退：回到上一个页面（主页 / 类别页 / 工具页都算）" />
-                        <Button Content="→" Style="{StaticResource SecondaryButtonStyle}"
-                                Command="{Binding GoForwardCommand}" IsEnabled="{Binding CanGoForward}"
-                                Width="34" Height="30" Padding="0" FontSize="15"
-                                ToolTip="前进：回到后退之前所在的页面" />
-                    </StackPanel>
+                        <!-- 后退 / 前进 / 主页：当前标签页自己的历史；没有可回退 / 前进的页面时按钮变灰 -->
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" Margin="0,0,12,0">
+                            <Button Content="←" Style="{StaticResource SecondaryButtonStyle}"
+                                    Command="{Binding GoBackCommand}" IsEnabled="{Binding CanGoBack}"
+                                    Width="34" Height="30" Padding="0" FontSize="15" Margin="0,0,6,0"
+                                    Tag="back" ContextMenuOpening="OnHistoryButtonContextMenuOpening"
+                                    ToolTip="后退：回到上一个页面（右键看这个标签页的历史）">
+                                <Button.ContextMenu>
+                                    <ContextMenu Style="{StaticResource DarkContextMenuStyle}">
+                                        <ContextMenu.Resources>
+                                            <Style TargetType="MenuItem" BasedOn="{StaticResource DarkMenuLeafItemStyle}" />
+                                            <Style TargetType="Separator" BasedOn="{StaticResource DarkMenuSeparatorStyle}" />
+                                        </ContextMenu.Resources>
+                                    </ContextMenu>
+                                </Button.ContextMenu>
+                            </Button>
+                            <Button Content="→" Style="{StaticResource SecondaryButtonStyle}"
+                                    Command="{Binding GoForwardCommand}" IsEnabled="{Binding CanGoForward}"
+                                    Width="34" Height="30" Padding="0" FontSize="15" Margin="0,0,6,0"
+                                    Tag="forward" ContextMenuOpening="OnHistoryButtonContextMenuOpening"
+                                    ToolTip="前进：回到后退之前的页面（右键看这个标签页的历史）">
+                                <Button.ContextMenu>
+                                    <ContextMenu Style="{StaticResource DarkContextMenuStyle}">
+                                        <ContextMenu.Resources>
+                                            <Style TargetType="MenuItem" BasedOn="{StaticResource DarkMenuLeafItemStyle}" />
+                                            <Style TargetType="Separator" BasedOn="{StaticResource DarkMenuSeparatorStyle}" />
+                                        </ContextMenu.Resources>
+                                    </ContextMenu>
+                                </Button.ContextMenu>
+                            </Button>
+                            <Button Content="🏠 主页" Style="{StaticResource SecondaryButtonStyle}"
+                                    Command="{Binding GoHomeCommand}" Height="30" Padding="11,0" FontSize="12"
+                                    ToolTip="回到主页（Ctrl+左键可在新标签页打开）" />
+                        </StackPanel>
 
-                    <!-- 面包屑：祖先项可点（标签芯片样式），当前项高亮且不可点 -->
-                    <ScrollViewer Grid.Column="1" VerticalAlignment="Center"
+                        <!-- 顶部标签栏：和 ← / → 同一行，标签依次排开，「＋」紧跟在最后一个标签后面 -->
+                        <ScrollViewer x:Name="TopTabScroll" Grid.Column="1" Margin="2,1,0,1"
+                                      VerticalAlignment="Center"
+                                      HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
+                                      PanningMode="HorizontalOnly" Focusable="False"
+                                      Visibility="{Binding ShowTopTabs, Converter={StaticResource BoolToVis}}">
+                            <StackPanel Orientation="Horizontal">
+                                <ItemsControl ItemsSource="{Binding ToolTabs}" ItemTemplate="{StaticResource TopTabItemTemplate}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Orientation="Horizontal" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                </ItemsControl>
+                                <Button Content="＋" Style="{StaticResource SecondaryButtonStyle}"
+                                        Command="{Binding NewTabCommand}" Width="30" Height="30" Padding="0"
+                                        FontSize="15" Margin="2,0,0,0"
+                                        ToolTip="新建标签页（Ctrl+T）" />
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Grid>
+
+                    <!-- 面包屑：祖先项可点（标签芯片样式），当前项高亮且不可点。
+                         标签页默认收起面包屑，需要时在主页设置里打开。 -->
+                    <ScrollViewer VerticalAlignment="Center" Margin="0,5,0,0"
                                   HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
-                                  Focusable="False">
+                                  Focusable="False"
+                                  Visibility="{Binding ShowBreadcrumb, Converter={StaticResource BoolToVis}}">
                         <ItemsControl ItemsSource="{Binding Breadcrumbs}" VerticalAlignment="Center">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
@@ -172,27 +354,59 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                     </ScrollViewer>
-                </Grid>
+                </StackPanel>
             </Border>
 
-            <!-- 主体：侧边栏 + 分隔条 + 内容 -->
-            <!-- 侧边栏右边缘有一条可拖拽分隔条（↔）：拖动改宽度，松手记住（Config\layout.json，
-                 键 shell.sidebar），双击恢复 232。主页设置「界面布局」里可以关掉整个功能列表栏
-                 （代码把列宽 / 分隔条列都收成 0）；全屏时也走同一套收起逻辑。
-                 ⚠ SidebarColumn 的 MinWidth 由代码动态设（显示时 180，隐藏 / 全屏时 0）——
-                 写成静态 MinWidth 会让「列宽 0」被最小值撑回去，侧边栏藏不掉。 -->
+            <!-- 主体：左侧标签栏 / 左侧功能列表 + 分隔条 + 内容。
+                 左侧最多两个栏：标签栏（可选，默认在上方；设成左侧时才出现）和功能列表。
+                 两个栏的左右顺序由代码按「谁后打开谁在最左」摆：标签栏后开 → 标签栏在左、功能列表右移；
+                 功能列表后开 → 功能列表在左、标签栏右移。两栏各自有分隔条，宽度分别记住。 -->
             <Grid Grid.Row="2">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition x:Name="SidebarColumn" Width="232" />
-                    <ColumnDefinition x:Name="SidebarSplitterColumn" Width="12" />
+                    <ColumnDefinition x:Name="DockAColumn" Width="0" />
+                    <ColumnDefinition x:Name="DockASplitterColumn" Width="0" />
+                    <ColumnDefinition x:Name="DockBColumn" Width="232" />
+                    <ColumnDefinition x:Name="DockBSplitterColumn" Width="12" />
                     <ColumnDefinition Width="*" MinWidth="320" />
                 </Grid.ColumnDefinitions>
 
-                <!-- 左侧栏：完整模式 = 首页 + 根层分类 + 根层工具；
+                <!-- 左侧标签栏（主页设置里把标签页位置设成「左侧」时才显示）。
+                     固定宽度可拖，条目是竖向标签列表；点条目切换，右侧 ✕ 关闭。 -->
+                <Border x:Name="TabSidebarPanel" Grid.Column="0" Background="{DynamicResource SidebarBackgroundBrush}"
+                        BorderBrush="{DynamicResource SeparatorBrush}" BorderThickness="0,0,1,0"
+                        Visibility="Collapsed">
+                    <DockPanel>
+                        <Grid DockPanel.Dock="Top" Margin="16,13,10,6">
+                            <TextBlock Text="标签页" FontSize="11" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource TextSecondaryBrush}" />
+                            <Button Content="＋" Style="{StaticResource SecondaryButtonStyle}"
+                                    Command="{Binding NewTabCommand}" Width="24" Height="24" Padding="0"
+                                    FontSize="13" HorizontalAlignment="Right"
+                                    ToolTip="新建标签页（Ctrl+T）" />
+                        </Grid>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                      Focusable="False">
+                            <ItemsControl ItemsSource="{Binding ToolTabs}" ItemTemplate="{StaticResource LeftTabItemTemplate}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Vertical" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Border>
+
+                <!-- 标签栏右边缘：拖动改宽度；双击恢复默认 200 -->
+                <mvvm:PaneSplitter x:Name="TabSidebarSplitter" Grid.Column="1"
+                                   Style="{StaticResource PaneSplitterVerticalStyle}"
+                                   Key="shell.tabs" Visibility="Collapsed" />
+
+                <!-- 功能列表栏：完整模式 = 首页 + 根层分类 + 根层工具；
                      快捷模式（主页设置 → 界面布局） = 首页 + 用户自己拖进来的常用功能。
                      快捷模式下：主页卡片可以拖到这块区域添加（落点显示蓝线），
                      条目右侧的 ⋮ 拖拽把手调整顺序、✕ 移除；开关关掉就恢复完整列表。 -->
-                <Border x:Name="SidebarPanel" Grid.Column="0" Background="{DynamicResource SidebarBackgroundBrush}"
+                <Border x:Name="SidebarPanel" Grid.Column="2" Background="{DynamicResource SidebarBackgroundBrush}"
                         BorderBrush="{DynamicResource SeparatorBrush}" BorderThickness="0,0,1,0"
                         AllowDrop="True"
                         DragEnter="OnSidebarDragEnter"
@@ -271,16 +485,16 @@
                 </Border>
 
                 <!-- 功能列表栏右边缘：按住左右拖 = 改宽度；双击 = 恢复默认宽度（232） -->
-                <mvvm:PaneSplitter x:Name="SidebarSplitter" Grid.Column="1"
+                <mvvm:PaneSplitter x:Name="SidebarSplitter" Grid.Column="3"
                                    Style="{StaticResource PaneSplitterVerticalStyle}"
                                    Key="shell.sidebar" />
 
-                <ContentControl Grid.Column="2" Content="{Binding CurrentView}" />
+                <ContentControl Grid.Column="4" Content="{Binding CurrentView}" />
 
                 <!-- 左下角迷你播放条：开着「后台播放」切到别的页面时浮出来。
                      它的 DataContext 是那个后台工具的 ViewModel（不是 MainViewModel），
                      所以“显示与否”要绕回 Window 的 DataContext 取。 -->
-                <views:MiniPlayerPanel Grid.ColumnSpan="3" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                <views:MiniPlayerPanel Grid.ColumnSpan="5" HorizontalAlignment="Left" VerticalAlignment="Bottom"
                                        Margin="12,0,0,12" Panel.ZIndex="20"
                                        DataContext="{Binding MiniPanelSource}"
                                        Visibility="{Binding DataContext.MiniPanelVisible,

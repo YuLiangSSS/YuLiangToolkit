@@ -91,6 +91,8 @@ var selfCheckGroups = new (string Id, string Label)[]
     ("text-converter", "文本转换器：各类转换 / 可逆性 / 编码往返 / 快捷键 / 配置"),
     ("diary", "日记本：每篇一个 JSON 的读写往返 / 字数与摘要 / 富文本⇄HTML / 搜索与排序 / 配置"),
     ("weather", "天气预报：WMO 代码表 / 风向 / 单位 / 接口 URL / 假 handler 请求层 / 切片文案 / 展示模型 / 缓存与配置（纯逻辑，不出网）"),
+    ("ai-core", "全局 AI 底座：配置 / 工具开关 / OpenAI 兼容请求解析 / DPAPI / 联网搜索 / Provider 扩展点"),
+    ("appdata-cleaner", "AppData 清理：规则分类 / 应用名匹配 / AI 提示词与解析 / 分析记录保留 / 配置"),
 };
 var requestedGroups = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 var runAllGroups = true;
@@ -1427,6 +1429,14 @@ RunGroupModule("diary", "日记本", DiaryChecks.Run);
 // 逐小时切片与「今天明天」文案 / 展示模型组装（缺数显示「—」）/ 缓存文件往返 / 配置往返。
 // 纯逻辑 + 假 handler，**不出网**（真实拉取由人工冒烟验收）。
 RunGroupModule("weather", "天气预报", WeatherChecks.Run);
+
+// 全局 AI 底座：配置默认值 / 工具开关 / OpenAI 兼容请求体与响应解析 / 错误翻译 / DPAPI /
+// DuckDuckGo 搜索结果解析 / AiRuntime 的 Provider 扩展点。纯逻辑 + 假 handler，不联网。
+RunGroupModule("ai-core", "全局 AI 底座", AiCoreChecks.Run);
+
+// AppData 清理：规则分类 / 应用名匹配 / AI 提示词与 JSON 解析 / 分析记录「文件还在就保留」/ 配置往返。
+// 纯逻辑，不扫描真实 AppData、不联网、不删除真实文件。
+RunGroupModule("appdata-cleaner", "AppData 清理", AppDataCleanerChecks.Run);
 
 EnterGroup("shell");
 

@@ -47,6 +47,16 @@ public sealed class ShellLocation : IEquatable<ShellLocation>
     /// <summary>面包屑/提示里用的短标题（主页 / 主页设置 / 类别名 / 工具名）。</summary>
     public string Title { get; }
 
+    /// <summary>标签页 / 历史菜单里用的图标（🏠 / ⚙ / 类别 emoji / 工具 emoji）。</summary>
+    public string Emoji => Kind switch
+    {
+        ShellLocationKind.Home => "🏠",
+        ShellLocationKind.Settings => "⚙",
+        ShellLocationKind.Category => Node?.EmojiIcon ?? "📁",
+        ShellLocationKind.Tool => Tool?.EmojiIcon ?? "🧰",
+        _ => "",
+    };
+
     /// <summary>类别页对应的目录节点（主页 / 设置页 / 工具页为 null）。</summary>
     public ToolCatalogNode? Node { get; }
 

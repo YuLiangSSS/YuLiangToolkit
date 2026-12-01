@@ -332,6 +332,58 @@ public static class NavigationChecks
             && ShellLocation.ForCategory(music).Title == "音游工具"
             && sameToolA.Kind == ShellLocationKind.Tool && sameToolA.Title == deepTool.Name);
 
+        // ============================ 11.5 工具标签页（模型 / 配置默认值） ============================
+        var firstTab = new ToolTab();
+        check("标签页：新标签默认是主页，标题 / 图标正确",
+            firstTab.Location.Equals(ShellLocation.Home) && firstTab.Title == "主页"
+            && firstTab.Emoji == "🏠" && !firstTab.IsActive,
+            $"{firstTab.Emoji} {firstTab.Title}");
+
+        firstTab.UpdateFromLocation(ShellLocation.ForTool(deepTool));
+        check("标签页：切到工具页后标题 / 图标跟着变，自己的历史独立",
+            firstTab.Title == deepTool.Name && firstTab.Emoji == deepTool.EmojiIcon
+            && firstTab.History.Count == 0,
+            $"{firstTab.Emoji} {firstTab.Title} / 历史 {firstTab.History.Count}");
+
+        firstTab.History.Push(ShellLocation.Home);
+        firstTab.History.Push(ShellLocation.ForTool(deepTool));
+        var secondTab = new ToolTab();
+        secondTab.History.Push(ShellLocation.Settings);
+        check("标签页：每个标签页有独立导航历史（一个后退不会影响另一个）",
+            firstTab.History.Count == 2 && firstTab.History.CanGoBack
+            && secondTab.History.Count == 1 && !secondTab.History.CanGoBack,
+            $"A={firstTab.History.Count} / B={secondTab.History.Count}");
+
+        firstTab.IsActive = true;
+        check("标签页：活动状态可切换（界面高亮用）", firstTab.IsActive);
+
+        check("标签页：页面位置图标覆盖主页 / 设置 / 类别 / 工具",
+            ShellLocation.Home.Emoji == "🏠"
+            && ShellLocation.Settings.Emoji == "⚙"
+            && ShellLocation.ForCategory(music).Emoji == music.EmojiIcon
+            && ShellLocation.ForTool(deepTool).Emoji == deepTool.EmojiIcon);
+
+        var tabsDefault = new ShellConfig();
+        check("标签页配置默认：开启、上方、面包屑关闭",
+            tabsDefault.ToolTabsEnabled && tabsDefault.TabPlacement == ToolTabPlacement.Top
+            && !tabsDefault.ShowBreadcrumb);
+        var tabsJson = JsonFileStore.Serialize(tabsDefault);
+        check("标签页配置键写进 shell/config.json",
+            tabsJson.Contains("\"toolTabsEnabled\": true")
+            && tabsJson.Contains("\"tabPlacement\": \"Top\"")
+            && tabsJson.Contains("\"showBreadcrumb\": false"),
+            tabsJson.Replace(Environment.NewLine, " "));
+
+        tabsDefault.ToolTabsEnabled = false;
+        tabsDefault.TabPlacement = ToolTabPlacement.Left;
+        tabsDefault.ShowBreadcrumb = true;
+        var tabsPath = Path.Combine(SelfCheckScratch.MakeDirectory("shell-tabs"), "config.json");
+        File.WriteAllText(tabsPath, JsonFileStore.Serialize(tabsDefault));
+        var tabsRead = JsonFileStore.Read<ShellConfig>(tabsPath);
+        check("标签页配置能往返读写（开关 / 位置 / 面包屑）",
+            tabsRead is { ToolTabsEnabled: false, TabPlacement: ToolTabPlacement.Left, ShowBreadcrumb: true },
+            JsonFileStore.Serialize(tabsRead).Replace(Environment.NewLine, " "));
+
         // ============================ 8. 左侧快捷功能栏（顺序纯逻辑 + 配置） ============================
         // 拖拽本身要真窗口（没法无头跑），但“落点 -> 新顺序”和配置读写是纯逻辑，直接断言。
         var normalizedQuick = QuickSidebarList.Normalize(

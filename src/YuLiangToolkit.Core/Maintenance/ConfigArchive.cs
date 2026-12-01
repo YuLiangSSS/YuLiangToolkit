@@ -92,7 +92,7 @@ public sealed class ConfigArchiveResult
 /// 表情包收藏图、外壳背景图 / 光标图、启动器自定义图标、KPS 按键图）。
 /// <b>Cache、聊天记录、下载的游戏、播放列表这类大数据 / 隐私数据都不进包</b>。</para>
 ///
-/// <para><b>凭据类配置整目录排除</b>（见 <see cref="CredentialConfigToolIds"/>）：邮箱授权码是 DPAPI 密文
+/// <para><b>凭据类配置整目录排除</b>（见 <see cref="CredentialConfigToolIds"/>）：全局 AI Key / 邮箱授权码是 DPAPI 密文
 /// （绑当前 Windows 用户，换机器解不开）、Spug 推送地址 / osu! 密钥是明文凭证 —— 项目文档本来就要求不要外传这些文件。</para>
 ///
 /// <para><b>导入语义</b>：配置 JSON 整文件覆盖（该功能的选项整体替换成包里的）；数据文件<b>同名不覆盖</b>，
@@ -123,11 +123,13 @@ public static class ConfigArchive
 
     /// <summary>
     /// 凭据类配置（<c>Config\&lt;Id&gt;\</c> 整目录不导出、导入时跳过）：
+    /// ai = 全局 AI API Key（DPAPI 密文，换机器解不开，也不应该随配置包外传）；
     /// mail-collector = 邮箱代收的授权码密文（DPAPI）；spug-captcha = 推送地址是明文调用凭证；
     /// map-downloader = osu! 的 ClientSecret / AccessToken。
     /// </summary>
     public static readonly IReadOnlyList<string> CredentialConfigToolIds = new[]
     {
+        "ai",
         "mail-collector",
         "spug-captcha",
         "map-downloader",

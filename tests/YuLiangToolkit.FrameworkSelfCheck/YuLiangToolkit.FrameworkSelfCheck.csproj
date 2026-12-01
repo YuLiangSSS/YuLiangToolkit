@@ -168,6 +168,9 @@
     <!-- 「天气预报」：WMO 天气代码表 / 风向方位 / 单位换算 / 接口 URL / 假 handler 请求层 /
          逐小时切片与日期文案 / 展示模型组装 / 缓存兜底 / 配置往返；纯逻辑，不出网。 -->
     <ProjectReference Include="..\..\src\YuLiangToolkit.Tools.Weather\YuLiangToolkit.Tools.Weather.csproj" />
+    <!-- 「AppData 清理」：规则分类 / 应用名匹配 / AI 提示词与 JSON 解析 / 分析记录保留 / 配置往返；
+         纯逻辑，不扫描真实 AppData、不联网、不删除真实文件。 -->
+    <ProjectReference Include="..\..\src\YuLiangToolkit.Tools.AppDataCleaner\YuLiangToolkit.Tools.AppDataCleaner.csproj" />
   </ItemGroup>
 
 </Project>
