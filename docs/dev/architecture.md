@@ -38,6 +38,15 @@
 | `MainWindow.Fullscreen.cs` | `IFullscreenHost`：进入/退出全屏、任务栏隐藏/恢复 |
 | `MainWindow.Capture.cs` | 调试截图 `CaptureTo` |
 
+### App（partial）
+
+| 文件 | 职责 |
+| --- | --- |
+| `App.xaml.cs` | 字段、通知历史、退出入口与退出确认 |
+| `App.Startup.cs` | `OnStartup` 完整启动流程、启动后任务、渲染 GPU 解析、上一进程等待 |
+| `App.Debug.cs` | 截图页面滚动调试、第二实例处理、启动参数规范化 |
+| `App.Tray.cs` | 托盘图标创建 |
+
 ### 工具内的大型 partial 类
 
 这几类按“一个职责一个 partial 文件”拆过，主文件只保留字段、构造、跨区共享状态：
