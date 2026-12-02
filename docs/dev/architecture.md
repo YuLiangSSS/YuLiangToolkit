@@ -38,6 +38,18 @@
 | `MainWindow.Fullscreen.cs` | `IFullscreenHost`：进入/退出全屏、任务栏隐藏/恢复 |
 | `MainWindow.Capture.cs` | 调试截图 `CaptureTo` |
 
+### 工具内的大型 partial 类
+
+这几类按“一个职责一个 partial 文件”拆过，主文件只保留字段、构造、跨区共享状态：
+
+- `Live2DSession`：`Care` / `DebugDemos` / `ModelLifecycle` / `Rendering` / `Motion` / `Demos` / `Actions` / `Speech` / `AiChat` / `Interaction` / `SmokeDemos` / `PetWindow`。
+- `Live2DViewModel`：`ModulePresets`（面部锁定/预设）/ `MusicPanel` / `BodyModules` / `ChatAndAiSettings` / `Persona` / `AiCommands` / `CareConfig` / `CareActions`（主文件保留模型信息与绑定字段，`ExpressionPresetItem` 为独立类型文件）。
+- `BoardGameRoomViewModelBase`：`Room` / `Host` / `Lifecycle` / `Session` / `State` / `GameFlow` / `Ui`。
+- `PdfReaderView`：`Fullscreen` / `Layout` / `Interaction` / `Chrome`。
+- `GlobalShortcutEngine`：`Hooks` / `Window` / `Native`。
+
+这些拆分同样只移动代码；新增功能放对应 partial 文件，不要重新堆回主文件。
+
 ## 3. 类型约定
 
 - **工具入口**：`XxxTool : ITool`，只放元数据 + `CreateView()`；不要在这里写业务。
