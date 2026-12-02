@@ -64,7 +64,7 @@
 - **工具入口**：`XxxTool : ITool`，只放元数据 + `CreateView()`；不要在这里写业务。
 - **工具 ViewModel**：继承 `ToolViewModelBase`（`Storage` / `ConfigStore` / `Ui` / `Log` / `NotifyClosed` 已备好）。
 - **配置**：继承 `ToolConfig` 的强类型类优先；零散开关用 `DynamicToolConfig`。带 setter 的计算属性必须 `[JsonIgnore]`。
-- **页面位置**：`ShellLocation` 是导航历史的唯一值对象；`ShellLocationKind` 与 `ShellPageKind` 目前一一对应（后者是 shell VM 的当前页状态，前者是历史记录类型）。
+- **页面位置**：`ShellLocation` 是导航历史的唯一值对象；外壳导航相关的纯类型（`NavItem` / `ShellPageKind` / `HistoryMenuEntry`）放在 `Models/ShellNavigation.cs`，不塞在 ViewModel 文件里。`ShellLocationKind` 与 `ShellPageKind` 目前一一对应（后者是 shell VM 的当前页状态，前者是历史记录类型）。
 - **路径安全**：所有“外部输入 + 本地根目录”的相对路径必须走 `Core/Storage/SafePath`，不要自己写 `StartsWith`。
 - **工具发现**：`ToolDiscovery` 扫描程序目录与 `plugins/`，实现 `ITool` + 公共无参构造函数即可；新增工具项目后主工程按 `src\YuLiangToolkit.Tools.*\YuLiangToolkit.Tools.*.csproj` 约定自动引用（见主 csproj）。
 

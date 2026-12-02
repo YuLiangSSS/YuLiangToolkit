@@ -2,7 +2,7 @@ using YuLiangToolkit.Core.Tools;
 
 namespace YuLiangToolkit.App.Models;
 
-/// <summary>导航历史里的页面类型（和 <see cref="ViewModels.ShellPageKind"/> 一一对应）。</summary>
+/// <summary>导航历史里的页面类型（和 <see cref="ShellPageKind"/> 一一对应）。</summary>
 public enum ShellLocationKind
 {
     /// <summary>主页。</summary>
