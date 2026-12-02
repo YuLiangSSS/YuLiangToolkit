@@ -136,17 +136,17 @@ public static class ExactMathExpression
 
     // ---------- 递归下降解析器（优先级与 MathExpression 保持一致） ----------
 
-    private sealed class Parser(string text)
+    private sealed class Parser : ExpressionScanner
     {
-        private readonly string _text = text;
-        private readonly int _length = text.Length;
-        private int _pos;
+        public Parser(string text) : base(text)
+        {
+        }
 
         internal Node ParseFull()
         {
             var root = ParseAdditive();
             SkipWhitespace();
-            if (_pos < _length) throw new ExpressionSyntaxException("末尾有多余内容", _pos);
+            if (!AtEnd) throw new ExpressionSyntaxException("末尾有多余内容", Position);
             return root;
         }
 
@@ -156,15 +156,15 @@ public static class ExactMathExpression
             while (true)
             {
                 SkipWhitespace();
-                if (_pos >= _length) return left;
-                if (_text[_pos] == '+')
+                if (AtEnd) return left;
+                if (Current == '+')
                 {
-                    _pos++;
+                    Position++;
                     left = new BinaryNode('+', left, ParseMultiplicative());
                 }
-                else if (_text[_pos] == '-')
+                else if (Current == '-')
                 {
-                    _pos++;
+                    Position++;
                     left = new BinaryNode('-', left, ParseMultiplicative());
                 }
                 else return left;
@@ -177,17 +177,17 @@ public static class ExactMathExpression
             while (true)
             {
                 SkipWhitespace();
-                if (_pos >= _length) return left;
-                var ch = _text[_pos];
+                if (AtEnd) return left;
+                var ch = Current;
                 if (ch == '*')
                 {
-                    _pos++;
+                    Position++;
                     left = new BinaryNode('*', left, ParseUnary());
                     continue;
                 }
                 if (ch == '/')
                 {
-                    _pos++;
+                    Position++;
                     left = new BinaryNode('/', left, ParseUnary());
                     continue;
                 }
@@ -209,10 +209,10 @@ public static class ExactMathExpression
         private Node ParseUnary()
         {
             SkipWhitespace();
-            if (_pos < _length)
+            if (!AtEnd)
             {
-                if (_text[_pos] == '+') { _pos++; return ParseUnary(); }
-                if (_text[_pos] == '-') { _pos++; return new NegateNode(ParseUnary()); }
+                if (Current == '+') { Position++; return ParseUnary(); }
+                if (Current == '-') { Position++; return new NegateNode(ParseUnary()); }
             }
             return ParsePower();
         }
@@ -221,9 +221,9 @@ public static class ExactMathExpression
         {
             var left = ParsePostfix();
             SkipWhitespace();
-            if (_pos < _length && _text[_pos] == '^')
+            if (!AtEnd && Current == '^')
             {
-                _pos++;
+                Position++;
                 return new BinaryNode('^', left, ParseUnary());   // 右结合；2^-1 由 Power 判负指数回退
             }
             return left;
@@ -235,9 +235,9 @@ public static class ExactMathExpression
             while (true)
             {
                 SkipWhitespace();
-                if (_pos < _length && _text[_pos] == '!')
+                if (!AtEnd && Current == '!')
                 {
-                    _pos++;
+                    Position++;
                     node = new FactorialNode(node);
                     continue;
                 }
@@ -248,16 +248,16 @@ public static class ExactMathExpression
         private Node ParsePrimary()
         {
             SkipWhitespace();
-            if (_pos >= _length) throw new ExpressionSyntaxException("缺数", _pos);
-            var ch = _text[_pos];
+            if (AtEnd) throw new ExpressionSyntaxException("缺数", Position);
+            var ch = Current;
 
             if (ch == '(')
             {
-                _pos++;
+                Position++;
                 var inner = ParseAdditive();
                 SkipWhitespace();
-                if (_pos >= _length || _text[_pos] != ')') throw new ExpressionSyntaxException("括号没有闭合", _pos);
-                _pos++;
+                if (AtEnd || Current != ')') throw new ExpressionSyntaxException("括号没有闭合", Position);
+                Position++;
                 return inner;
             }
 
@@ -269,50 +269,35 @@ public static class ExactMathExpression
 
         private ExactDecimal ParseNumber()
         {
-            var start = _pos;
-            while (_pos < _length && char.IsDigit(_text[_pos])) _pos++;
-            if (_pos < _length && _text[_pos] == '.')
+            var start = Position;
+            while (!AtEnd && char.IsDigit(Current)) Position++;
+            if (!AtEnd && Current == '.')
             {
-                _pos++;
-                while (_pos < _length && char.IsDigit(_text[_pos])) _pos++;
+                Position++;
+                while (!AtEnd && char.IsDigit(Current)) Position++;
             }
 
-            if (_pos < _length && (_text[_pos] == 'e' || _text[_pos] == 'E'))
+            if (!AtEnd && (Current == 'e' || Current == 'E'))
             {
-                var save = _pos;
-                var probe = _pos + 1;
-                if (probe < _length && (_text[probe] == '+' || _text[probe] == '-')) probe++;
-                if (probe < _length && char.IsDigit(_text[probe]))
+                var save = Position;
+                var probe = Position + 1;
+                if (probe < Length && (Text[probe] == '+' || Text[probe] == '-')) probe++;
+                if (probe < Length && char.IsDigit(Text[probe]))
                 {
-                    _pos = probe;
-                    while (_pos < _length && char.IsDigit(_text[_pos])) _pos++;
+                    Position = probe;
+                    while (!AtEnd && char.IsDigit(Current)) Position++;
                 }
-                else _pos = save;   // 2e → 2 * e，交给 double
+                else Position = save;   // 2e → 2 * e，交给 double
             }
 
-            var raw = _text[start.._pos];
+            var raw = Text[start..Position];
             if (!ExactDecimal.TryParse(raw, out var value))
                 throw new ExpressionSyntaxException("数字格式不对", start);
             return value;
         }
 
-        private void SkipWhitespace()
-        {
-            while (_pos < _length && char.IsWhiteSpace(_text[_pos])) _pos++;
-        }
-
-        private bool MatchKeyword(string keyword)
-        {
-            if (_pos + keyword.Length > _length) return false;
-            if (string.Compare(_text, _pos, keyword, 0, keyword.Length, StringComparison.OrdinalIgnoreCase) != 0)
-                return false;
-            var after = _pos + keyword.Length;
-            if (after < _length && (char.IsLetterOrDigit(_text[after]) || _text[after] == '_')) return false;
-            _pos = after;
-            return true;
-        }
-
-        private bool StartsPrimary()
-            => _pos < _length && (char.IsDigit(_text[_pos]) || _text[_pos] == '.' || _text[_pos] == '(');
+        /// <summary>精确引擎只认数字 / 点 / 左括号；字母留给 double 引擎（函数 / 常量 / 变量）。</summary>
+        internal override bool StartsPrimary()
+            => !AtEnd && (char.IsDigit(Current) || Current == '.' || Current == '(');
     }
 }

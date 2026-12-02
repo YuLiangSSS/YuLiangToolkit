@@ -248,21 +248,21 @@ public sealed class MathExpression
     // 递归下降解析器
     // ======================================================================
 
-    private sealed class Parser(string text)
+    private sealed class Parser : ExpressionScanner
     {
-        private readonly string _text = text;
-        private readonly int _length = text.Length;
-        private int _pos;
+        public Parser(string text) : base(text)
+        {
+        }
 
         /// <summary>解析整条表达式，并要求整串都被消费掉。</summary>
         internal Node ParseFull()
         {
             var root = ParseAdditive();
             SkipWhitespace();
-            if (_pos < _length)
+            if (!AtEnd)
             {
-                var rest = _text[_pos..].Trim();
-                throw new ExpressionSyntaxException($"表达式末尾多了点东西：「{rest}」", _pos);
+                var rest = Text[Position..].Trim();
+                throw new ExpressionSyntaxException($"表达式末尾多了点东西：「{rest}」", Position);
             }
             return root;
         }
@@ -274,16 +274,16 @@ public sealed class MathExpression
             while (true)
             {
                 SkipWhitespace();
-                if (_pos >= _length) return left;
+                if (AtEnd) return left;
 
-                if (_text[_pos] == '+')
+                if (Current == '+')
                 {
-                    _pos++;
+                    Position++;
                     left = new BinaryNode('+', left, ParseMultiplicative());
                 }
-                else if (_text[_pos] == '-')
+                else if (Current == '-')
                 {
-                    _pos++;
+                    Position++;
                     left = new BinaryNode('-', left, ParseMultiplicative());
                 }
                 else
@@ -300,18 +300,18 @@ public sealed class MathExpression
             while (true)
             {
                 SkipWhitespace();
-                if (_pos >= _length) return left;
+                if (AtEnd) return left;
 
-                var ch = _text[_pos];
+                var ch = Current;
                 if (ch == '*')
                 {
-                    _pos++;
+                    Position++;
                     left = new BinaryNode('*', left, ParseUnary());
                     continue;
                 }
                 if (ch == '/')
                 {
-                    _pos++;
+                    Position++;
                     left = new BinaryNode('/', left, ParseUnary());
                     continue;
                 }
@@ -335,16 +335,16 @@ public sealed class MathExpression
         private Node ParseUnary()
         {
             SkipWhitespace();
-            if (_pos < _length)
+            if (!AtEnd)
             {
-                if (_text[_pos] == '+')
+                if (Current == '+')
                 {
-                    _pos++;
+                    Position++;
                     return ParseUnary();
                 }
-                if (_text[_pos] == '-')
+                if (Current == '-')
                 {
-                    _pos++;
+                    Position++;
                     return new NegateNode(ParseUnary());
                 }
             }
@@ -356,9 +356,9 @@ public sealed class MathExpression
         {
             var left = ParsePostfix();
             SkipWhitespace();
-            if (_pos < _length && _text[_pos] == '^')
+            if (!AtEnd && Current == '^')
             {
-                _pos++;
+                Position++;
                 var right = ParseUnary();      // 允许 2^-1
                 return new BinaryNode('^', left, right);
             }
@@ -372,9 +372,9 @@ public sealed class MathExpression
             while (true)
             {
                 SkipWhitespace();
-                if (_pos < _length && _text[_pos] == '!')
+                if (!AtEnd && Current == '!')
                 {
-                    _pos++;
+                    Position++;
                     node = new FactorialNode(node);
                     continue;
                 }
@@ -386,19 +386,19 @@ public sealed class MathExpression
         private Node ParsePrimary()
         {
             SkipWhitespace();
-            if (_pos >= _length)
-                throw new ExpressionSyntaxException("表达式不完整：这里还缺一个数、变量或函数", _pos);
+            if (AtEnd)
+                throw new ExpressionSyntaxException("表达式不完整：这里还缺一个数、变量或函数", Position);
 
-            var ch = _text[_pos];
+            var ch = Current;
 
             if (ch == '(')
             {
-                _pos++;
+                Position++;
                 var inner = ParseAdditive();
                 SkipWhitespace();
-                if (_pos >= _length || _text[_pos] != ')')
-                    throw new ExpressionSyntaxException("括号没有闭合（少一个「)」）", _pos);
-                _pos++;
+                if (AtEnd || Current != ')')
+                    throw new ExpressionSyntaxException("括号没有闭合（少一个「)」）", Position);
+                Position++;
                 return inner;
             }
 
@@ -406,7 +406,7 @@ public sealed class MathExpression
 
             if (IsIdentifierStart(ch))
             {
-                var nameStart = _pos;
+                var nameStart = Position;
                 var name = ReadIdentifier();
                 if (name.Length == 0)
                     throw new ExpressionSyntaxException($"不认识的符号「{ch}」", nameStart);
@@ -414,17 +414,17 @@ public sealed class MathExpression
                 SkipWhitespace();
 
                 // 函数调用
-                if (_pos < _length && _text[_pos] == '(')
+                if (!AtEnd && Current == '(')
                 {
                     if (!MathFunctions.TryGetFunction(name, out var def))
                         throw new ExpressionSyntaxException($"未知函数「{name}」", nameStart);
 
-                    _pos++;   // 吃掉 '('
+                    Position++;   // 吃掉 '('
                     var args = new List<Node>();
                     SkipWhitespace();
-                    if (_pos < _length && _text[_pos] == ')')
+                    if (!AtEnd && Current == ')')
                     {
-                        _pos++;
+                        Position++;
                     }
                     else
                     {
@@ -432,19 +432,19 @@ public sealed class MathExpression
                         {
                             args.Add(ParseAdditive());
                             SkipWhitespace();
-                            if (_pos < _length && _text[_pos] == ',')
+                            if (!AtEnd && Current == ',')
                             {
-                                _pos++;
+                                Position++;
                                 SkipWhitespace();
                                 continue;
                             }
-                            if (_pos < _length && _text[_pos] == ')')
+                            if (!AtEnd && Current == ')')
                             {
-                                _pos++;
+                                Position++;
                                 break;
                             }
                             throw new ExpressionSyntaxException(
-                                $"函数「{name}」的参数之间应当是「,」，最后用「)」结束", _pos);
+                                $"函数「{name}」的参数之间应当是「,」，最后用「)」结束", Position);
                         }
                     }
 
@@ -472,80 +472,48 @@ public sealed class MathExpression
                     $"未知符号「{name}」（变量只有 x；常量有 pi / e / tau；函数要带括号）", nameStart);
             }
 
-            throw new ExpressionSyntaxException($"不认识的字符「{ch}」", _pos);
+            throw new ExpressionSyntaxException($"不认识的字符「{ch}」", Position);
         }
 
         // 数字：123、1.5、.5、1e-3（注意 2e 是 2×e，不是指数）
         private double ParseNumber()
         {
-            var start = _pos;
+            var start = Position;
 
-            while (_pos < _length && char.IsDigit(_text[_pos])) _pos++;
-            if (_pos < _length && _text[_pos] == '.')
+            while (!AtEnd && char.IsDigit(Current)) Position++;
+            if (!AtEnd && Current == '.')
             {
-                _pos++;
-                while (_pos < _length && char.IsDigit(_text[_pos])) _pos++;
+                Position++;
+                while (!AtEnd && char.IsDigit(Current)) Position++;
             }
 
-            if (_pos < _length && (_text[_pos] == 'e' || _text[_pos] == 'E'))
+            if (!AtEnd && (Current == 'e' || Current == 'E'))
             {
-                var save = _pos;
-                var probe = _pos + 1;
-                if (probe < _length && (_text[probe] == '+' || _text[probe] == '-')) probe++;
-                if (probe < _length && char.IsDigit(_text[probe]))
+                var save = Position;
+                var probe = Position + 1;
+                if (probe < Length && (Text[probe] == '+' || Text[probe] == '-')) probe++;
+                if (probe < Length && char.IsDigit(Text[probe]))
                 {
-                    _pos = probe;
-                    while (_pos < _length && char.IsDigit(_text[_pos])) _pos++;
+                    Position = probe;
+                    while (!AtEnd && char.IsDigit(Current)) Position++;
                 }
                 else
                 {
-                    _pos = save;   // 交给隐式乘法：2e → 2 * e
+                    Position = save;   // 交给隐式乘法：2e → 2 * e
                 }
             }
 
-            var raw = _text[start.._pos];
+            var raw = Text[start..Position];
             if (!double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var value))
                 throw new ExpressionSyntaxException($"数字格式不对：「{raw}」", start);
             return value;
         }
 
-        // ---------- 字符工具 ----------
-
-        private void SkipWhitespace()
-        {
-            while (_pos < _length && char.IsWhiteSpace(_text[_pos])) _pos++;
-        }
-
-        private static bool IsIdentifierStart(char ch)
-            => char.IsLetter(ch) || ch == '_' || ch == '∞';
-
-        private static bool IsIdentifierPart(char ch)
-            => char.IsLetterOrDigit(ch) || ch == '_' || ch == '∞';
-
-        private string ReadIdentifier()
-        {
-            var start = _pos;
-            while (_pos < _length && IsIdentifierPart(_text[_pos])) _pos++;
-            return _text[start.._pos];
-        }
-
-        /// <summary>当前位置是不是整词 <paramref name="keyword"/>（忽略大小写，且后面不能紧跟标识符字符）。</summary>
-        private bool MatchKeyword(string keyword)
-        {
-            if (_pos + keyword.Length > _length) return false;
-            if (string.Compare(_text, _pos, keyword, 0, keyword.Length, StringComparison.OrdinalIgnoreCase) != 0)
-                return false;
-            var after = _pos + keyword.Length;
-            if (after < _length && IsIdentifierPart(_text[after])) return false;
-            _pos = after;
-            return true;
-        }
-
         /// <summary>下一个字符看起来能不能开始一个「主表达式」（用于省略乘号的判断）。</summary>
-        private bool StartsPrimary()
+        internal override bool StartsPrimary()
         {
-            if (_pos >= _length) return false;
-            var ch = _text[_pos];
+            if (AtEnd) return false;
+            var ch = Current;
             return char.IsDigit(ch) || ch == '.' || ch == '(' || IsIdentifierStart(ch);
         }
     }
