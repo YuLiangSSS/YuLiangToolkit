@@ -48,6 +48,9 @@ public sealed class DiskAnalyzerViewModel : ToolViewModelBase
         FindDuplicatesCommand = new AsyncRelayCommand(_ => FindDuplicatesAsync(), _ => _root is not null && !IsBusy);
         CancelDuplicatesCommand = new RelayCommand(_ => _duplicateCts?.Cancel(), _ => _duplicateCts is not null);
         ExportCommand = new RelayCommand(_ => ExportCurrentSection(), _ => _root is not null);
+        ToggleSettingsCommand = new RelayCommand(_ => ToggleSettings());
+        CloseSettingsCommand = new RelayCommand(_ => IsSettingsVisible = false);
+        ResetSettingsCommand = new RelayCommand(_ => ResetSettings());
 
         Cfg.PropertyChanged += OnConfigChanged;
 
@@ -64,6 +67,12 @@ public sealed class DiskAnalyzerViewModel : ToolViewModelBase
                 StringComparison.OrdinalIgnoreCase))
         {
             TabIndex = 1;
+        }
+
+        // 开发调试：YLT_DISK_SETTINGS=1 打开设置面板（截图验收用）
+        if (Environment.GetEnvironmentVariable("YLT_DISK_SETTINGS") is { Length: > 0 })
+        {
+            IsSettingsVisible = true;
         }
 
         Log("磁盘分析器：选择磁盘或文件夹后点「扫描」，只会读取文件大小与时间，不修改任何文件。");
@@ -186,6 +195,69 @@ public sealed class DiskAnalyzerViewModel : ToolViewModelBase
 
     /// <summary>AppData 清理的 ViewModel 建好后通知视图（视图据此创建并挂上原工具页面）。</summary>
     public event EventHandler? AppDataViewModelChanged;
+
+    // ---------------------------------------------------------------- 设置面板
+
+    private bool _isSettingsVisible;
+
+    /// <summary>设置面板是否展开（⚙ 设置）。</summary>
+    public bool IsSettingsVisible
+    {
+        get => _isSettingsVisible;
+        private set
+        {
+            if (!Set(ref _isSettingsVisible, value)) return;
+            OnPropertyChanged(nameof(SettingsToggleText));
+        }
+    }
+
+    /// <summary>工具条上那个按钮的文字（展开 / 收起两态）。</summary>
+    public string SettingsToggleText => IsSettingsVisible ? "⚙ 收起设置" : "⚙ 设置";
+
+    /// <summary>展开 / 收起设置面板。</summary>
+    public RelayCommand ToggleSettingsCommand { get; }
+
+    /// <summary>关闭设置面板（面板右上角 ×）。</summary>
+    public RelayCommand CloseSettingsCommand { get; }
+
+    /// <summary>把本工具的业务设置全部改回默认（不动上次扫描路径）。</summary>
+    public RelayCommand ResetSettingsCommand { get; }
+
+    /// <summary>删除方式说明（跟着「永久删除」勾选变，避免用户误以为还能还原）。</summary>
+    public string DeleteModeHint => Cfg.DeletePermanently
+        ? "右键「删除」= 直接永久删除，不进回收站、不可还原。"
+        : "右键「删除」= 送进回收站，可以还原；「永久删除…」那一项始终单独确认。";
+
+    /// <summary>「最大的文件」数量文案。</summary>
+    public string TopFileCountText => $"{Cfg.TopFileCount} 个";
+
+    /// <summary>「最旧的文件」天数文案。</summary>
+    public string OldFileDaysText => $"{Cfg.OldFileDays} 天";
+
+    /// <summary>「非常大的文件」阈值文案。</summary>
+    public string LargeFileMinText => $"{Cfg.LargeFileMinMb} MB";
+
+    /// <summary>查重最小文件大小文案。</summary>
+    public string MinDuplicateSizeText => Cfg.MinDuplicateSizeKb >= 1024
+        ? $"{Cfg.MinDuplicateSizeKb / 1024.0:0.#} MB"
+        : $"{Cfg.MinDuplicateSizeKb} KB";
+
+    private void ToggleSettings() => IsSettingsVisible = !IsSettingsVisible;
+
+    private void ResetSettings()
+    {
+        Cfg.ViewMode = DiskViewModes.Pie;
+        Cfg.TopFileCount = 100;
+        Cfg.LargeFileMinMb = 100;
+        Cfg.OldFileDays = 365;
+        Cfg.MinDuplicateSizeKb = 1024;
+        Cfg.IncludeTemporaryFiles = true;
+        Cfg.IncludeHidden = true;
+        Cfg.DeletePermanently = false;
+        Cfg.ConfirmBeforeDelete = true;
+        Cfg.AutoScanOnOpen = false;
+        StatusText = "已恢复默认设置（上次扫描的路径没动）";
+    }
 
     // ---------------------------------------------------------------- 磁盘 / 路径
 
@@ -868,6 +940,7 @@ public sealed class DiskAnalyzerViewModel : ToolViewModelBase
         {
             case nameof(DiskAnalyzerConfig.DeletePermanently):
                 DiskRowActions.Instance.DeletePermanentlyByDefault = Cfg.DeletePermanently;
+                OnPropertyChanged(nameof(DeleteModeHint));
                 break;
             case nameof(DiskAnalyzerConfig.ConfirmBeforeDelete):
                 DiskRowActions.Instance.ConfirmBeforeDelete = Cfg.ConfirmBeforeDelete;
@@ -880,6 +953,14 @@ public sealed class DiskAnalyzerViewModel : ToolViewModelBase
             case nameof(DiskAnalyzerConfig.TopFileCount):
             case nameof(DiskAnalyzerConfig.OldFileDays):
                 OnPropertyChanged(nameof(SectionHint));
+                OnPropertyChanged(nameof(TopFileCountText));
+                OnPropertyChanged(nameof(OldFileDaysText));
+                break;
+            case nameof(DiskAnalyzerConfig.LargeFileMinMb):
+                OnPropertyChanged(nameof(LargeFileMinText));
+                break;
+            case nameof(DiskAnalyzerConfig.MinDuplicateSizeKb):
+                OnPropertyChanged(nameof(MinDuplicateSizeText));
                 break;
         }
     }

@@ -181,6 +181,49 @@
             <Setter Property="HorizontalAlignment" Value="Left" />
         </Style>
 
+        <!-- ================= 设置面板里的复选框 =================
+             App.xaml 的 CheckBoxStyle 用横向 StackPanel 装内容，内容宽度不受限制、长文字会被裁掉；
+             这里换成两列 Grid（勾选框 Auto + 文字 *），窄面板里文字才会自动换行。 -->
+        <Style x:Key="WrapCheckBoxStyle" TargetType="CheckBox">
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <Grid Background="Transparent">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Border x:Name="Box" Width="16" Height="16" CornerRadius="4" BorderThickness="1.5"
+                                    BorderBrush="{DynamicResource CheckBoxBorderBrush}"
+                                    Background="{DynamicResource InputBackgroundBrush}"
+                                    VerticalAlignment="Top" Margin="0,1,0,0">
+                                <Path x:Name="Check" Data="M 3,8 L 6.5,11.5 L 13,4.5" Stroke="White"
+                                      StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                      StrokeLineJoin="Round" Visibility="Collapsed" Stretch="Uniform" Margin="2" />
+                            </Border>
+                            <ContentPresenter Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Box" Property="Background" Value="{DynamicResource AccentBrush}" />
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                <Setter TargetName="Check" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource AccentHoverBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.5" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
     </UserControl.Resources>
 
     <Grid>
@@ -261,6 +304,7 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
 
                     <TextBlock Grid.Column="0" Text="搜索" FontSize="12" VerticalAlignment="Center"
@@ -278,7 +322,10 @@
                     <Button Grid.Column="3" Content="导出 CSV…" Style="{StaticResource ToolButtonStyle}"
                             Command="{Binding ExportCommand}"
                             ToolTip="导出当前页签的内容（Excel 可直接打开）" />
-                    <Button Grid.Column="4" Content="刷新磁盘" Style="{StaticResource ToolButtonStyle}" Margin="0"
+                    <Button Grid.Column="4" Content="{Binding SettingsToggleText}" Style="{StaticResource ToolButtonStyle}"
+                            Command="{Binding ToggleSettingsCommand}"
+                            ToolTip="扫描选项 / 删除方式 / 清理阈值 / 恢复默认设置" />
+                    <Button Grid.Column="5" Content="刷新磁盘" Style="{StaticResource ToolButtonStyle}" Margin="0"
                             Command="{Binding RefreshDrivesCommand}" />
                 </Grid>
             </Grid>
@@ -288,9 +335,11 @@
         <Grid Grid.Row="1" Margin="20,10,20,0"
               Visibility="{Binding IsDiskTab, Converter={StaticResource BoolToVis}}">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="440" MinWidth="260" />
+                <ColumnDefinition Width="380" MinWidth="220" />
                 <ColumnDefinition Width="12" />
-                <ColumnDefinition Width="*" MinWidth="360" />
+                <ColumnDefinition Width="*" MinWidth="180" />
+                <!-- 设置面板：固定宽度，关掉时面板 Collapsed、列跟着收成 0 -->
+                <ColumnDefinition Width="{Binding IsSettingsVisible, Converter={StaticResource BoolToPaneLength}, ConverterParameter=404}" />
             </Grid.ColumnDefinitions>
 
             <!-- ============ 左：目录树 ============ -->
@@ -779,6 +828,140 @@
                     </Grid>
                 </Border>
             </Grid>
+
+            <!-- ============ 右：设置面板（关掉时整块收起，不占位） ============ -->
+            <Border Grid.Column="4" Margin="12,0,0,0" Padding="16,14" ClipToBounds="True"
+                    Visibility="{Binding IsSettingsVisible, Converter={StaticResource BoolToVis}}"
+                    Style="{StaticResource CardStyle}">
+                <DockPanel>
+                    <Grid DockPanel.Dock="Top" Margin="0,0,0,6">
+                        <TextBlock Text="⚙ 磁盘分析设置" FontSize="14" FontWeight="SemiBold"
+                                   VerticalAlignment="Center" />
+                        <Button HorizontalAlignment="Right" Style="{StaticResource SecondaryButtonStyle}"
+                                Width="26" Height="26" Padding="0" VerticalContentAlignment="Center"
+                                HorizontalContentAlignment="Center"
+                                Command="{Binding CloseSettingsCommand}" ToolTip="关闭设置">
+                            <Path Data="M 2,2 L 12,12 M 12,2 L 2,12" Stroke="{DynamicResource TextPrimaryBrush}"
+                                  StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                  Stretch="Uniform" Width="9" Height="9" />
+                        </Button>
+                    </Grid>
+
+                    <TextBlock DockPanel.Dock="Bottom" FontSize="10.5" TextWrapping="Wrap" Margin="0,8,0,0"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
+                               Text="所有选项改完立即保存，不用点确定。" />
+
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Margin="0,0,14,0">
+
+                            <!-- ===== 删除方式 ===== -->
+                            <TextBlock Text="删除方式" FontSize="11.5" FontWeight="SemiBold" Margin="0,6,0,2" />
+                            <CheckBox Style="{StaticResource WrapCheckBoxStyle}"
+                                      IsChecked="{Binding Cfg.DeletePermanently, Mode=TwoWay}"
+                                      ToolTip="关着 = 删除一律进回收站，随时能还原（推荐）。开着 = 一点就没了，选它请想清楚。">
+                                <TextBlock Text="右键「删除」直接永久删（跳过回收站）" TextWrapping="Wrap" />
+                            </CheckBox>
+                            <CheckBox Style="{StaticResource WrapCheckBoxStyle}" Margin="0,8,0,0"
+                                      IsChecked="{Binding Cfg.ConfirmBeforeDelete, Mode=TwoWay}"
+                                      ToolTip="右键菜单里「永久删除…」这一项始终会单独再确认一次，不受这里影响">
+                                <TextBlock Text="删除前先弹窗确认" TextWrapping="Wrap" />
+                            </CheckBox>
+                            <TextBlock Text="{Binding DeleteModeHint}" FontSize="10.5" TextWrapping="Wrap"
+                                       Margin="0,6,0,0" Foreground="{DynamicResource AccentBrush}" />
+
+                            <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,14,0,10" />
+
+                            <!-- ===== 扫描选项 ===== -->
+                            <TextBlock Text="扫描选项" FontSize="11.5" FontWeight="SemiBold" Margin="0,0,0,2" />
+                            <CheckBox Style="{StaticResource WrapCheckBoxStyle}"
+                                      IsChecked="{Binding Cfg.IncludeHidden, Mode=TwoWay}"
+                                      ToolTip="关掉会跳过隐藏项（扫描快一点，但 AppData 这类目录会整块看不到）">
+                                <TextBlock Text="统计隐藏文件和系统文件" TextWrapping="Wrap" />
+                            </CheckBox>
+                            <CheckBox Style="{StaticResource WrapCheckBoxStyle}" Margin="0,8,0,0"
+                                      IsChecked="{Binding Cfg.IncludeTemporaryFiles, Mode=TwoWay}"
+                                      ToolTip="日志、崩溃转储、未完成下载、Office 锁文件残留等，填满「临时文件」页签">
+                                <TextBlock Text="找一找临时 / 残留文件" TextWrapping="Wrap" />
+                            </CheckBox>
+                            <CheckBox Style="{StaticResource WrapCheckBoxStyle}" Margin="0,8,0,0"
+                                      IsChecked="{Binding Cfg.AutoScanOnOpen, Mode=TwoWay}"
+                                      ToolTip="默认关：全盘扫描很吃 IO，还是手动点一下稳妥">
+                                <TextBlock Text="打开页面时自动扫描上次的路径" TextWrapping="Wrap" />
+                            </CheckBox>
+
+                            <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,14,0,10" />
+
+                            <!-- ===== 清理阈值 ===== -->
+                            <TextBlock Text="「最大的文件」取前几个" FontSize="11.5" FontWeight="SemiBold" />
+                            <Grid Margin="0,6,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Slider Grid.Column="0" Minimum="20" Maximum="500" TickFrequency="20"
+                                        IsSnapToTickEnabled="True" Style="{StaticResource SliderStyle}"
+                                        Value="{Binding Cfg.TopFileCount, Mode=TwoWay}" />
+                                <TextBlock Grid.Column="1" Text="{Binding TopFileCountText}" FontSize="11"
+                                           VerticalAlignment="Center" Margin="10,0,0,0" MinWidth="52"
+                                           Foreground="{DynamicResource TextSecondaryBrush}" />
+                            </Grid>
+
+                            <TextBlock Text="「最旧的文件」多久没动过" FontSize="11.5" FontWeight="SemiBold"
+                                       Margin="0,14,0,0" />
+                            <Grid Margin="0,6,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Slider Grid.Column="0" Minimum="30" Maximum="3650" TickFrequency="30"
+                                        IsSnapToTickEnabled="True" Style="{StaticResource SliderStyle}"
+                                        Value="{Binding Cfg.OldFileDays, Mode=TwoWay}" />
+                                <TextBlock Grid.Column="1" Text="{Binding OldFileDaysText}" FontSize="11"
+                                           VerticalAlignment="Center" Margin="10,0,0,0" MinWidth="52"
+                                           Foreground="{DynamicResource TextSecondaryBrush}" />
+                            </Grid>
+
+                            <TextBlock Text="「非常大的文件」阈值" FontSize="11.5" FontWeight="SemiBold"
+                                       Margin="0,14,0,0" />
+                            <Grid Margin="0,6,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Slider Grid.Column="0" Minimum="1" Maximum="1024" TickFrequency="16"
+                                        IsSnapToTickEnabled="True" Style="{StaticResource SliderStyle}"
+                                        Value="{Binding Cfg.LargeFileMinMb, Mode=TwoWay}" />
+                                <TextBlock Grid.Column="1" Text="{Binding LargeFileMinText}" FontSize="11"
+                                           VerticalAlignment="Center" Margin="10,0,0,0" MinWidth="52"
+                                           Foreground="{DynamicResource TextSecondaryBrush}" />
+                            </Grid>
+
+                            <TextBlock Text="查重时忽略比这更小的文件" FontSize="11.5" FontWeight="SemiBold"
+                                       Margin="0,14,0,0" />
+                            <TextBlock Text="小文件查重又慢又没意义，默认 1 MB" FontSize="10.5" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0" />
+                            <Grid Margin="0,6,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Slider Grid.Column="0" Minimum="0" Maximum="102400" TickFrequency="256"
+                                        IsSnapToTickEnabled="True" Style="{StaticResource SliderStyle}"
+                                        Value="{Binding Cfg.MinDuplicateSizeKb, Mode=TwoWay}" />
+                                <TextBlock Grid.Column="1" Text="{Binding MinDuplicateSizeText}" FontSize="11"
+                                           VerticalAlignment="Center" Margin="10,0,0,0" MinWidth="52"
+                                           Foreground="{DynamicResource TextSecondaryBrush}" />
+                            </Grid>
+
+                            <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,14,0,10" />
+                            <Button Content="恢复默认设置" Style="{StaticResource SecondaryButtonStyle}"
+                                    Height="34" Padding="12,0" VerticalContentAlignment="Center"
+                                    HorizontalAlignment="Left"
+                                    Command="{Binding ResetSettingsCommand}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
         </Grid>
 
         <!-- ===================== 主体：AppData 清理（复用原工具视图） ===================== -->

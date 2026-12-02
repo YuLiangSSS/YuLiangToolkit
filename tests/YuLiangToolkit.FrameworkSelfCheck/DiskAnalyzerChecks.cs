@@ -124,6 +124,16 @@ internal static class DiskAnalyzerChecks
         C("配置：计算属性没被序列化（JsonIgnore 生效）",
             !json.Contains("ViewModeValue", StringComparison.Ordinal));
         C("配置：工具 Id 固定为 disk-analyzer", DiskAnalyzerConfig.ToolId == "disk-analyzer");
+
+        // 「删除方式」这一组选项：默认走回收站 + 二次确认，用户可以在 ⚙ 设置 里改掉
+        var deleteStyle = new DiskAnalyzerConfig
+        {
+            DeletePermanently = true,
+            ConfirmBeforeDelete = false,
+        };
+        var back2 = JsonSerializer.Deserialize<DiskAnalyzerConfig>(JsonSerializer.Serialize(deleteStyle));
+        C("设置：删除方式的选择能存下来（永久删除 + 免确认）",
+            back2 is { DeletePermanently: true, ConfirmBeforeDelete: false });
     }
 
     // ---------------------------------------------------------------- 规则
