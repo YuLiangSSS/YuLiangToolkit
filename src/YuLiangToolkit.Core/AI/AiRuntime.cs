@@ -35,6 +35,17 @@ public static class AiRuntime
     private static ToolConfigStore? _store;
     private static bool _initializing;
 
+    /// <summary>
+    /// 配置属性变化的静态转发器。必须是静态字段而不是匿名 lambda：
+    /// <see cref="Reload"/> 会反复初始化，匿名 lambda 每次都会多挂一份订阅，
+    /// <see cref="ConfigChanged"/> 就会被触发多次。
+    /// </summary>
+    private static readonly System.ComponentModel.PropertyChangedEventHandler OnConfigPropertyChanged =
+        (_, _) =>
+        {
+            try { ConfigChanged?.Invoke(null, EventArgs.Empty); } catch { /* 订阅方异常不影响保存 */ }
+        };
+
     static AiRuntime()
     {
         RegisterProvider(AiProviderIds.OpenAiCompatible, _ => new OpenAiCompatibleProvider());
@@ -262,10 +273,9 @@ public static class AiRuntime
                 if (wasMissing) TryMigrateLegacyLive2D(config, store);
 
                 _config = config;
-                config.PropertyChanged += (_, _) =>
-                {
-                    try { ConfigChanged?.Invoke(null, EventArgs.Empty); } catch { /* 订阅方异常不影响保存 */ }
-                };
+                // 先摘再挂：同一个配置实例反复初始化（Reload / 导入配置）时订阅不重复
+                config.PropertyChanged -= OnConfigPropertyChanged;
+                config.PropertyChanged += OnConfigPropertyChanged;
             }
             finally
             {
