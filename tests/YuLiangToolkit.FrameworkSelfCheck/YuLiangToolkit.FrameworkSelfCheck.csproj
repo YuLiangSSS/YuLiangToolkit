@@ -171,6 +171,9 @@
     <!-- 「AppData 清理」：规则分类 / 应用名匹配 / AI 提示词与 JSON 解析 / 分析记录保留 / 配置往返；
          纯逻辑，不扫描真实 AppData、不联网、不删除真实文件。 -->
     <ProjectReference Include="..\..\src\YuLiangToolkit.Tools.AppDataCleaner\YuLiangToolkit.Tools.AppDataCleaner.csproj" />
+    <!-- 「磁盘分析器」：真实小目录扫描聚合 / 类型统计 / 重复文件三级漏斗 / 饼图与树图纯布局 / CSV 导出 /
+         删除保护；只在临时目录里造几十字节的小文件，不扫描用户数据。 -->
+    <ProjectReference Include="..\..\src\YuLiangToolkit.Tools.DiskAnalyzer\YuLiangToolkit.Tools.DiskAnalyzer.csproj" />
   </ItemGroup>
 
 </Project>

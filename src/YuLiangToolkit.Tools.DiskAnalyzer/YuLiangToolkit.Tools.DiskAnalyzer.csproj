@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\YuLiangToolkit.Core\YuLiangToolkit.Core.csproj" />
+    <!-- 「AppData 清理」页签直接复用原工具的视图与 ViewModel（不复制代码），
+         同一玩法先例：开机启动管理引用任务管理器、剪辑工具引用录屏。 -->
+    <ProjectReference Include="..\YuLiangToolkit.Tools.AppDataCleaner\YuLiangToolkit.Tools.AppDataCleaner.csproj" />
+  </ItemGroup>
+
+</Project>

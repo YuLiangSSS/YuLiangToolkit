@@ -145,6 +145,7 @@ Remove-Item Env:YLT_SHOT_TOOL, Env:YLT_SHOT
 | `src/YuLiangToolkit.Tools.StartupManager/**` | `startup-manager`（复用任务管理器的 StartupManager 底层） | L2 |
 | `src/YuLiangToolkit.Tools.AppManager/**` | `app-manager` | L2 |
 | `src/YuLiangToolkit.Tools.AppDataCleaner/**` | `appdata-cleaner`（扫描 / 规则 / AI 分析 / 回收站删除） | L2 |
+| `src/YuLiangToolkit.Tools.DiskAnalyzer/**` | `disk-analyzer`（扫描引擎 / 重复文件 / 文件操作 / CSV 导出） | L2 |
 | `src/YuLiangToolkit.Tools.Games/**` | `tetris`（「游戏」类别：俄罗斯方块） | L2 |
 | `src/YuLiangToolkit.Tools.Vsrg/**` | `vsrg`（「游戏」类别：VSRG 音游 —— osu!mania 解析 / .osz 导入 / 判定引擎） | L2 |
 | `src/YuLiangToolkit.Tools.MemeBoard/**` | `meme-board` | L2 |
@@ -178,6 +179,7 @@ Remove-Item Env:YLT_SHOT_TOOL, Env:YLT_SHOT
 | `tests/.../StartupManagerChecks.cs` | `startup-manager`（工具元数据 / 启动项显示 / 只读扫描） | L3 |
 | `tests/.../AppManagerChecks.cs` | `app-manager`（注册表过滤与去重 / 安装日期 / 大小与盘符 / 卸载命令行拆分 / 排序 / 配置；真实扫描只读，不启动任何卸载程序） | L3 |
 | `tests/.../AppDataCleanerChecks.cs` | `appdata-cleaner`（规则分类 / 应用名匹配 / AI 提示词与 JSON 解析 / 分析记录保留 / 配置往返） | L3 |
+| `tests/.../DiskAnalyzerChecks.cs` | `disk-analyzer`（临时目录真实扫描聚合 / 类型统计 / 临时与最旧文件 / 重复文件三级漏斗 / 饼图与树图纯布局 / CSV 导出与 BOM / 删除保护） | L3 |
 | `tests/.../AiCoreChecks.cs` | `ai-core`（全局 AI 配置 / 工具开关 / OpenAI 兼容请求体与响应解析 / DPAPI / 联网搜索解析 / Provider 扩展点） | L3 |
 | `tests/.../TetrisChecks.cs` | `tetris`（7 种方块 × 4 朝向 / SRS 墙踢 / 碰撞边界 / 7-bag / 消行计分升级 / 暂存 / 幽灵 / 配置） | L3 |
 | `tests/.../VsrgChecks.cs` | `vsrg`（.osu 只读解析 / .osz 导入与路径穿越 / Mapset 扫描 / 判定档与准确率 / 面条头尾判定 / 键位 / 配置） | L3 |

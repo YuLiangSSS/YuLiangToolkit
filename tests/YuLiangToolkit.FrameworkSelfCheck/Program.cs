@@ -93,6 +93,7 @@ var selfCheckGroups = new (string Id, string Label)[]
     ("weather", "天气预报：WMO 代码表 / 风向 / 单位 / 接口 URL / 假 handler 请求层 / 切片文案 / 展示模型 / 缓存与配置（纯逻辑，不出网）"),
     ("ai-core", "全局 AI 底座：配置 / 工具开关 / OpenAI 兼容请求解析 / DPAPI / 联网搜索 / Provider 扩展点"),
     ("appdata-cleaner", "AppData 清理：规则分类 / 应用名匹配 / AI 提示词与解析 / 分析记录保留 / 配置"),
+    ("disk-analyzer", "磁盘分析器：扫描聚合 / 类型统计 / 临时与最旧文件 / 重复文件三级漏斗 / 饼图与树图布局 / CSV 导出 / 删除保护"),
 };
 var requestedGroups = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 var runAllGroups = true;
@@ -1437,6 +1438,10 @@ RunGroupModule("ai-core", "全局 AI 底座", AiCoreChecks.Run);
 // AppData 清理：规则分类 / 应用名匹配 / AI 提示词与 JSON 解析 / 分析记录「文件还在就保留」/ 配置往返。
 // 纯逻辑，不扫描真实 AppData、不联网、不删除真实文件。
 RunGroupModule("appdata-cleaner", "AppData 清理", AppDataCleanerChecks.Run);
+
+// 磁盘分析器：临时目录里造 4 个几十字节的小文件，验证扫描聚合 / 类型统计 / 重复文件 /
+// 两种可视化布局（纯函数）/ CSV 导出 / 删除保护。不扫描用户数据、不删任何真实文件。
+RunGroupModule("disk-analyzer", "磁盘分析器", DiskAnalyzerChecks.Run);
 
 EnterGroup("shell");
 

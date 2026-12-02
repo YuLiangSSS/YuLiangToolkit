@@ -1,0 +1,807 @@
+<UserControl x:Class="YuLiangToolkit.Tools.DiskAnalyzer.Views.DiskAnalyzerView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:core="clr-namespace:YuLiangToolkit.Core.Mvvm;assembly=YuLiangToolkit.Core"
+             xmlns:models="clr-namespace:YuLiangToolkit.Tools.DiskAnalyzer.Models"
+             xmlns:views="clr-namespace:YuLiangToolkit.Tools.DiskAnalyzer.Views"
+             Background="{DynamicResource WindowBackgroundBrush}"
+             Focusable="False">
+
+    <!-- 磁盘分析器（disk-analyzer）。
+         布局照 TreeSize 的习惯：工具条在上，左边一棵目录树、右边上可视化下清单，底部状态栏。
+         区块约定见 docs/dev/layout.md：
+           · 左树 / 右内容之间一条竖分隔条；右侧「可视化 / 清单」之间一条横分隔条；
+           · 列表一律放 * 行，不写死高度；卡片 ClipToBounds，滚到头的交给整页。 -->
+
+    <UserControl.Resources>
+
+        <!-- 单个根节点 → ItemsSource（扫描根为空时给空集合） -->
+        <views:SingleItemConverter x:Key="SingleItem" />
+        <!-- 占比 0~100 → 像素宽度（占比条里用） -->
+        <views:RatioWidthConverter x:Key="RatioWidth" />
+
+        <!-- ================= 页签按钮（磁盘分析 / AppData 清理） ================= -->
+        <Style x:Key="TabButtonStyle" TargetType="RadioButton">
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+            <Setter Property="FontSize" Value="13.5" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Margin" Value="0,0,4,0" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Bd" Background="Transparent" Padding="14,7"
+                                CornerRadius="{DynamicResource ControlCornerRadius}"
+                                BorderThickness="0,0,0,2" BorderBrush="Transparent">
+                            <ContentPresenter VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background"
+                                        Value="{DynamicResource CardHoverBackgroundBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                                <Setter TargetName="Bd" Property="Background"
+                                        Value="{DynamicResource CardBackgroundBrush}" />
+                                <Setter TargetName="Bd" Property="BorderBrush"
+                                        Value="{DynamicResource AccentBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- ================= 下块的小页签（子项 / 类型 / 最大的文件 …） ================= -->
+        <Style x:Key="SectionTabStyle" TargetType="RadioButton">
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Margin" Value="0,0,2,0" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Bd" Background="Transparent" Padding="10,5"
+                                CornerRadius="{DynamicResource ControlCornerRadius}">
+                            <ContentPresenter VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background"
+                                        Value="{DynamicResource CardHoverBackgroundBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                                <Setter TargetName="Bd" Property="Background"
+                                        Value="{DynamicResource AccentSoftBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- ================= 工具条小按钮 ================= -->
+        <Style x:Key="ToolButtonStyle" TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
+            <Setter Property="Padding" Value="12,6" />
+            <Setter Property="Margin" Value="0,0,8,0" />
+        </Style>
+
+        <!-- ================= 文件行模板（最大的文件 / 临时文件 / 最旧的文件共用） ================= -->
+        <DataTemplate x:Key="FileEntryTemplate" DataType="{x:Type models:DiskFileEntry}">
+            <Grid MinHeight="24" ToolTip="{Binding FullPath}">
+                <Grid.ContextMenu>
+                    <ContextMenu Style="{StaticResource DarkContextMenuStyle}">
+                        <ContextMenu.Resources>
+                            <Style TargetType="MenuItem" BasedOn="{StaticResource DarkMenuLeafItemStyle}" />
+                            <Style TargetType="Separator" BasedOn="{StaticResource DarkMenuSeparatorStyle}" />
+                        </ContextMenu.Resources>
+                        <MenuItem Header="打开" Command="{Binding Actions.OpenCommand}" CommandParameter="{Binding}" />
+                        <MenuItem Header="在资源管理器中显示" Command="{Binding Actions.RevealCommand}"
+                                  CommandParameter="{Binding}" />
+                        <Separator />
+                        <MenuItem Header="复制完整路径" Command="{Binding Actions.CopyPathCommand}"
+                                  CommandParameter="{Binding}" />
+                        <MenuItem Header="复制名称" Command="{Binding Actions.CopyNameCommand}"
+                                  CommandParameter="{Binding}" />
+                        <MenuItem Header="复制大小" Command="{Binding Actions.CopySizeCommand}"
+                                  CommandParameter="{Binding}" />
+                        <MenuItem Header="计算 SHA-256" Command="{Binding Actions.ComputeHashCommand}"
+                                  CommandParameter="{Binding}" />
+                        <Separator />
+                        <MenuItem Header="删除到回收站" Command="{Binding Actions.DeleteCommand}"
+                                  CommandParameter="{Binding}" />
+                        <MenuItem Header="永久删除…" Foreground="{DynamicResource DangerBrush}"
+                                  Command="{Binding Actions.DeletePermanentlyCommand}" CommandParameter="{Binding}" />
+                        <Separator />
+                        <MenuItem Header="属性" Command="{Binding Actions.PropertiesCommand}"
+                                  CommandParameter="{Binding}" />
+                    </ContextMenu>
+                </Grid.ContextMenu>
+
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="90" />
+                    <ColumnDefinition Width="120" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Name}" Style="{StaticResource CellTextStyle}" />
+                    <TextBlock Text="{Binding DirectoryPath}" FontSize="10"
+                               Foreground="{DynamicResource FaintTextBrush}"
+                               TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <TextBlock Grid.Column="1" Text="{Binding SizeText}"
+                           Style="{StaticResource CellSecondaryTextStyle}" />
+                <TextBlock Grid.Column="2" Text="{Binding ModifiedText}"
+                           Style="{StaticResource CellSecondaryTextStyle}" />
+            </Grid>
+        </DataTemplate>
+
+        <!-- ================= 表格表头文字 ================= -->
+        <Style x:Key="HeaderTextStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <!-- ================= 普通单元格文字 ================= -->
+        <Style x:Key="CellTextStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+
+        <Style x:Key="CellSecondaryTextStyle" TargetType="TextBlock" BasedOn="{StaticResource CellTextStyle}">
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+        </Style>
+
+        <!-- ================= 树：让所有层级都是深色主题 ================= -->
+        <Style x:Key="DiskTreeItemStyle" TargetType="TreeViewItem">
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Padding" Value="2,1" />
+            <Setter Property="IsExpanded" Value="False" />
+            <Style.Triggers>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource ListRowSelectedBackgroundBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- ================= 行里的占比条 ================= -->
+        <Style x:Key="RatioBarStyle" TargetType="Rectangle">
+            <Setter Property="Height" Value="6" />
+            <Setter Property="RadiusX" Value="3" />
+            <Setter Property="RadiusY" Value="3" />
+            <Setter Property="Fill" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+        </Style>
+
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- ===================== 页签 + 工具条 ===================== -->
+        <StackPanel Grid.Row="0" Margin="20,14,20,0">
+
+            <StackPanel Orientation="Horizontal">
+                <RadioButton Content="💽 磁盘分析" Style="{StaticResource TabButtonStyle}" GroupName="DiskAnalyzerTab"
+                             IsChecked="{Binding IsDiskTab, Mode=TwoWay}" />
+                <RadioButton Content="🧹 AppData 清理" Style="{StaticResource TabButtonStyle}" GroupName="DiskAnalyzerTab"
+                             IsChecked="{Binding IsAppDataTab, Mode=TwoWay}" />
+            </StackPanel>
+
+            <!-- 磁盘分析工具条 -->
+            <Grid Margin="0,10,0,0" Visibility="{Binding IsDiskTab, Converter={StaticResource BoolToVis}}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!-- 第一行：路径 + 扫描 -->
+                <Grid Grid.Row="0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" MinWidth="180" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <ComboBox x:Name="DriveCombo" Grid.Column="0" Width="230" Margin="0,0,8,0"
+                              ItemsSource="{Binding Drives}" DisplayMemberPath="DisplayText"
+                              SelectedItem="{Binding SelectedDrive}"
+                              Style="{StaticResource ComboBoxStyle}"
+                              ToolTip="选择磁盘（只填路径，点「扫描」才开始）" />
+
+                    <TextBox Grid.Column="1" Width="230" Margin="0,0,8,0" Height="30"
+                             Text="{Binding ScanPath, UpdateSourceTrigger=PropertyChanged}"
+                             Style="{StaticResource TextBoxStyle}"
+                             ToolTip="也可以直接输入任意文件夹路径" />
+
+                    <Button Grid.Column="2" Content="选择文件夹…" HorizontalAlignment="Left"
+                            Style="{StaticResource ToolButtonStyle}"
+                            Command="{Binding BrowseFolderCommand}" />
+
+                    <Button Grid.Column="3" Content="扫描" Style="{StaticResource PrimaryButtonStyle}"
+                            Padding="16,6" Margin="0,0,8,0"
+                            Command="{Binding ScanCommand}"
+                            IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBoolConverter}}" />
+
+                    <Button Grid.Column="4" Content="停止" Style="{StaticResource ToolButtonStyle}"
+                            Command="{Binding CancelCommand}"
+                            Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
+
+                    <TextBlock Grid.Column="5" Text="视图" Foreground="{DynamicResource TextSecondaryBrush}"
+                               FontSize="12" VerticalAlignment="Center" Margin="8,0,8,0" />
+
+                    <ComboBox Grid.Column="6" Width="130" Height="30"
+                              ItemsSource="{Binding ViewModeOptions}" DisplayMemberPath="Label"
+                              SelectedItem="{Binding SelectedViewMode}"
+                              Style="{StaticResource ComboBoxStyle}"
+                              ToolTip="饼图看占比，矩形树图看谁最占地方" />
+                </Grid>
+
+                <!-- 第二行：搜索 + 导出 + 进度 -->
+                <Grid Grid.Row="1" Margin="0,8,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="240" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <TextBlock Grid.Column="0" Text="搜索" FontSize="12" VerticalAlignment="Center"
+                               Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,8,0" />
+                    <TextBox Grid.Column="1" Height="28" FontSize="12"
+                             Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                             Style="{StaticResource TextBoxStyle}"
+                             ToolTip="按名称过滤下面的清单（不影响扫描结果）" />
+
+                    <ProgressBar Grid.Column="2" Margin="16,0,16,0" Height="6" VerticalAlignment="Center"
+                                 Minimum="0" Maximum="1" Value="{Binding Progress}"
+                                 Style="{StaticResource ProgressBarStyle}"
+                                 Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
+
+                    <Button Grid.Column="3" Content="导出 CSV…" Style="{StaticResource ToolButtonStyle}"
+                            Command="{Binding ExportCommand}"
+                            ToolTip="导出当前页签的内容（Excel 可直接打开）" />
+                    <Button Grid.Column="4" Content="刷新磁盘" Style="{StaticResource ToolButtonStyle}" Margin="0"
+                            Command="{Binding RefreshDrivesCommand}" />
+                </Grid>
+            </Grid>
+        </StackPanel>
+
+        <!-- ===================== 主体：磁盘分析 ===================== -->
+        <Grid Grid.Row="1" Margin="20,10,20,0"
+              Visibility="{Binding IsDiskTab, Converter={StaticResource BoolToVis}}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="440" MinWidth="260" />
+                <ColumnDefinition Width="12" />
+                <ColumnDefinition Width="*" MinWidth="360" />
+            </Grid.ColumnDefinitions>
+
+            <!-- ============ 左：目录树 ============ -->
+            <Border Grid.Column="0" Style="{StaticResource CardStyle}" Padding="0" ClipToBounds="True">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" MinHeight="160" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <Grid Grid.Row="0" Margin="14,12,14,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="目录树" FontSize="13" FontWeight="SemiBold" />
+                            <TextBlock Text="点文件夹即可下钻；右边的图和清单跟着当前节点走"
+                                       FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}"
+                                       Margin="0,3,0,0" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Content="↑" Style="{StaticResource ToolButtonStyle}" Width="30"
+                                    Command="{Binding GoUpCommand}" ToolTip="回到上一级" />
+                            <Button Content="⌂" Style="{StaticResource ToolButtonStyle}" Width="30" Margin="0"
+                                    Command="{Binding GoRootCommand}" ToolTip="回到根节点" />
+                        </StackPanel>
+                    </Grid>
+
+                    <TreeView x:Name="DiskTree" Grid.Row="1" Margin="6,0,6,0" BorderThickness="0"
+                              Background="Transparent"
+                              ItemsSource="{Binding Root, Converter={StaticResource SingleItem}}"
+                              SelectedItemChanged="OnTreeSelectedItemChanged"
+                              core:ScrollChaining.Enabled="True"
+                              VirtualizingStackPanel.IsVirtualizing="True"
+                              VirtualizingStackPanel.VirtualizationMode="Recycling">
+                        <TreeView.Resources>
+                            <!-- 每一层都套同一个模板：层级是由 VM 递归出来的 DiskNode -->
+                            <HierarchicalDataTemplate DataType="{x:Type models:DiskNode}" ItemsSource="{Binding Children}">
+                                <Grid MinHeight="24">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" MinWidth="70" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <TextBlock Grid.Column="0" Text="{Binding Icon}" FontSize="12"
+                                               VerticalAlignment="Center" Margin="0,0,6,0" />
+                                    <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="12.5"
+                                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                               ToolTip="{Binding FullPath}" />
+                                    <TextBlock Grid.Column="2" Text="{Binding SizeText}" FontSize="12"
+                                               VerticalAlignment="Center" Margin="8,0,0,0"
+                                               Foreground="{DynamicResource TextSecondaryBrush}" />
+                                </Grid>
+                            </HierarchicalDataTemplate>
+                        </TreeView.Resources>
+                        <TreeView.ItemContainerStyle>
+                            <Style TargetType="TreeViewItem" BasedOn="{StaticResource DiskTreeItemStyle}">
+                                <EventSetter Event="Expanded" Handler="OnTreeItemExpanded" />
+                            </Style>
+                        </TreeView.ItemContainerStyle>
+                    </TreeView>
+
+                    <StackPanel Grid.Row="2" Margin="14,8,14,12">
+                        <TextBlock Text="{Binding BreadcrumbText}" FontSize="11"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding BreadcrumbText}" />
+                        <TextBlock Text="{Binding SelectedMetaText}" FontSize="11" Margin="0,4,0,0"
+                                   Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <core:PaneSplitter Grid.Column="1" Style="{StaticResource PaneSplitterVerticalStyle}"
+                               Key="disk-analyzer.目录树与内容" />
+
+            <!-- ============ 右：可视化 + 清单（上下可拖） ============ -->
+            <Grid Grid.Column="2">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="300" MinHeight="180" />
+                    <RowDefinition Height="12" />
+                    <RowDefinition Height="420" MinHeight="220" />
+                </Grid.RowDefinitions>
+
+                <!-- 可视化 -->
+                <Border Grid.Row="0" Style="{StaticResource CardStyle}" Padding="0" ClipToBounds="True">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+
+                        <Grid Grid.Row="0" Margin="14,12,14,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="{Binding SelectedTitle}" FontSize="13" FontWeight="SemiBold" />
+                                <TextBlock Text="{Binding SelectedPathText}" FontSize="10.5"
+                                           Foreground="{DynamicResource TextSecondaryBrush}"
+                                           TextTrimming="CharacterEllipsis" Margin="0,3,0,0"
+                                           ToolTip="{Binding SelectedPathText}" />
+                            </StackPanel>
+                            <Button Grid.Column="1" Content="打开" Style="{StaticResource ToolButtonStyle}" Margin="0"
+                                    VerticalAlignment="Center"
+                                    Command="{Binding OpenSelectedCommand}" />
+                        </Grid>
+
+                        <Grid Grid.Row="1" Margin="6,0,6,8">
+                            <views:PieChartCanvas x:Name="PieChart"
+                                                  Visibility="{Binding IsPieMode, Converter={StaticResource BoolToVis}}" />
+                            <!-- 矩形树图点击由控件自己的 TileClicked 事件交给 code-behind 下钻 -->
+                            <views:TreemapCanvas x:Name="Treemap"
+                                                 Visibility="{Binding IsTreemapMode, Converter={StaticResource BoolToVis}}" />
+                            <TextBlock Text="扫描后在左侧树里点一个文件夹" FontSize="12"
+                                       Foreground="{DynamicResource FaintTextBrush}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Visibility="{Binding HasResult, Converter={StaticResource InverseBoolToVis}}" />
+                        </Grid>
+                    </Grid>
+                </Border>
+
+                <core:PaneSplitter Grid.Row="1" Style="{StaticResource PaneSplitterHorizontalStyle}"
+                                   Key="disk-analyzer.可视化与清单" />
+
+                <!-- 清单（子项 / 类型 / 最大的 / 临时 / 重复 / 最旧） -->
+                <Border Grid.Row="2" Style="{StaticResource CardStyle}" Padding="0" ClipToBounds="True">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" MinHeight="120" />
+                        </Grid.RowDefinitions>
+
+                        <!-- 小页签 -->
+                        <WrapPanel Grid.Row="0" Margin="12,10,12,0">
+                            <RadioButton Content="子项" Style="{StaticResource SectionTabStyle}" GroupName="DiskAnalyzerSection"
+                                         IsChecked="{Binding IsSubItemsSection, Mode=TwoWay}" />
+                            <RadioButton Content="文件类型" Style="{StaticResource SectionTabStyle}" GroupName="DiskAnalyzerSection"
+                                         IsChecked="{Binding IsFileTypeSection, Mode=TwoWay}" />
+                            <RadioButton Content="最大的文件" Style="{StaticResource SectionTabStyle}" GroupName="DiskAnalyzerSection"
+                                         IsChecked="{Binding IsLargestSection, Mode=TwoWay}" />
+                            <RadioButton Content="临时文件" Style="{StaticResource SectionTabStyle}" GroupName="DiskAnalyzerSection"
+                                         IsChecked="{Binding IsTemporarySection, Mode=TwoWay}" />
+                            <RadioButton Content="重复文件" Style="{StaticResource SectionTabStyle}" GroupName="DiskAnalyzerSection"
+                                         IsChecked="{Binding IsDuplicateSection, Mode=TwoWay}" />
+                            <RadioButton Content="最旧的文件" Style="{StaticResource SectionTabStyle}" GroupName="DiskAnalyzerSection"
+                                         IsChecked="{Binding IsOldSection, Mode=TwoWay}" />
+                        </WrapPanel>
+
+                        <!-- 说明 + 专项按钮 -->
+                        <Grid Grid.Row="1" Margin="14,8,14,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="{Binding SectionTitle}" FontSize="12.5" FontWeight="SemiBold" />
+                                <TextBlock Text="{Binding SectionHint}" FontSize="11" Margin="0,3,0,0"
+                                           Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding TemporarySummary}" FontSize="11" Margin="0,2,0,0"
+                                           Foreground="{DynamicResource AccentBrush}"
+                                           Visibility="{Binding IsTemporarySection, Converter={StaticResource BoolToVis}}" />
+                                <TextBlock Text="{Binding DuplicateSummary}" FontSize="11" Margin="0,2,0,0"
+                                           Foreground="{DynamicResource AccentBrush}"
+                                           Visibility="{Binding IsDuplicateSection, Converter={StaticResource BoolToVis}}" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Content="查找重复文件" Style="{StaticResource ToolButtonStyle}" Margin="0,0,0,0"
+                                        Command="{Binding FindDuplicatesCommand}"
+                                        Visibility="{Binding IsDuplicateSection, Converter={StaticResource BoolToVis}}" />
+                                <Button Content="取消查找" Style="{StaticResource ToolButtonStyle}" Margin="0"
+                                        Command="{Binding CancelDuplicatesCommand}"
+                                        Visibility="{Binding IsDuplicateFinding, Converter={StaticResource BoolToVis}}" />
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- ============ 各页签的列表 ============ -->
+                        <Grid Grid.Row="2" Margin="0,0,0,6">
+
+                            <!-- ① 子项 -->
+                            <Grid Visibility="{Binding IsSubItemsSection, Converter={StaticResource BoolToVis}}">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+
+                                <Grid Grid.Row="0" Margin="14,0,26,4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="18" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="82" />
+                                        <ColumnDefinition Width="86" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="1" Text="名称" Style="{StaticResource HeaderTextStyle}" />
+                                    <TextBlock Grid.Column="2" Text="大小" Style="{StaticResource HeaderTextStyle}" />
+                                    <TextBlock Grid.Column="3" Text="占比" Style="{StaticResource HeaderTextStyle}" />
+                                    <TextBlock Grid.Column="4" Text="{Binding CurrentCountText}"
+                                               Style="{StaticResource HeaderTextStyle}" Margin="12,0,0,0" />
+                                </Grid>
+
+                                <ListBox x:Name="SubItemsList" Grid.Row="1" ItemsSource="{Binding CurrentEntries}"
+                                         Margin="8,0" BorderThickness="0" Background="Transparent"
+                                         core:ScrollChaining.Enabled="True"
+                                         VirtualizingStackPanel.IsVirtualizing="True"
+                                         VirtualizingStackPanel.VirtualizationMode="Recycling"
+                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                    <ListBox.ItemContainerStyle>
+                                        <Style TargetType="ListBoxItem" BasedOn="{StaticResource FileRowItemStyle}">
+                                            <EventSetter Event="MouseDoubleClick" Handler="OnSubItemDoubleClick" />
+                                        </Style>
+                                    </ListBox.ItemContainerStyle>
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type models:DiskEntry}">
+                                            <Grid MinHeight="24" ToolTip="{Binding FullPath}">
+                                                <Grid.ContextMenu>
+                                                    <ContextMenu Style="{StaticResource DarkContextMenuStyle}">
+                                                        <ContextMenu.Resources>
+                                                            <Style TargetType="MenuItem" BasedOn="{StaticResource DarkMenuLeafItemStyle}" />
+                                                            <Style TargetType="Separator" BasedOn="{StaticResource DarkMenuSeparatorStyle}" />
+                                                        </ContextMenu.Resources>
+                                                        <MenuItem Header="打开" Command="{Binding Actions.OpenCommand}"
+                                                                  CommandParameter="{Binding}" />
+                                                        <MenuItem Header="在资源管理器中显示" Command="{Binding Actions.RevealCommand}"
+                                                                  CommandParameter="{Binding}" />
+                                                        <Separator />
+                                                        <MenuItem Header="复制完整路径" Command="{Binding Actions.CopyPathCommand}"
+                                                                  CommandParameter="{Binding}" />
+                                                        <MenuItem Header="复制名称" Command="{Binding Actions.CopyNameCommand}"
+                                                                  CommandParameter="{Binding}" />
+                                                        <MenuItem Header="复制大小" Command="{Binding Actions.CopySizeCommand}"
+                                                                  CommandParameter="{Binding}" />
+                                                        <MenuItem Header="计算 SHA-256" Command="{Binding Actions.ComputeHashCommand}"
+                                                                  CommandParameter="{Binding}" />
+                                                        <Separator />
+                                                        <MenuItem Header="删除到回收站" Command="{Binding Actions.DeleteCommand}"
+                                                                  CommandParameter="{Binding}" />
+                                                        <MenuItem Header="永久删除…" Foreground="{DynamicResource DangerBrush}"
+                                                                  Command="{Binding Actions.DeletePermanentlyCommand}"
+                                                                  CommandParameter="{Binding}" />
+                                                        <Separator />
+                                                        <MenuItem Header="属性" Command="{Binding Actions.PropertiesCommand}"
+                                                                  CommandParameter="{Binding}" />
+                                                    </ContextMenu>
+                                                </Grid.ContextMenu>
+
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="18" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="82" />
+                                                    <ColumnDefinition Width="86" />
+                                                </Grid.ColumnDefinitions>
+
+                                                <TextBlock Grid.Column="0" Text="{Binding Icon}" FontSize="12"
+                                                           VerticalAlignment="Center" Margin="2,0,6,0" />
+                                                <TextBlock Grid.Column="1" Text="{Binding Name}"
+                                                           Style="{StaticResource CellTextStyle}" />
+                                                <TextBlock Grid.Column="2" Text="{Binding SizeText}"
+                                                           Style="{StaticResource CellSecondaryTextStyle}" />
+                                                <Grid Grid.Column="3" VerticalAlignment="Center" Margin="0,0,10,0"
+                                                      HorizontalAlignment="Left" Width="{x:Static views:RatioWidthConverter.FullWidth}">
+                                                    <Rectangle Style="{StaticResource RatioBarStyle}"
+                                                               Width="{Binding Ratio, Converter={StaticResource RatioWidth}}" />
+                                                    <TextBlock Text="{Binding RatioText}" FontSize="10.5"
+                                                               HorizontalAlignment="Right"
+                                                               Foreground="{DynamicResource TextSecondaryBrush}" />
+                                                </Grid>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </Grid>
+
+                            <!-- ② 文件类型 -->
+                            <Grid Visibility="{Binding IsFileTypeSection, Converter={StaticResource BoolToVis}}">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <Grid Grid.Row="0" Margin="14,0,26,4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="130" />
+                                        <ColumnDefinition Width="100" />
+                                        <ColumnDefinition Width="90" />
+                                        <ColumnDefinition Width="90" />
+                                        <ColumnDefinition Width="90" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="类型 / 扩展名" Style="{StaticResource HeaderTextStyle}" />
+                                    <TextBlock Grid.Column="1" Text="个数" Style="{StaticResource HeaderTextStyle}" />
+                                    <TextBlock Grid.Column="2" Text="合计大小" Style="{StaticResource HeaderTextStyle}" />
+                                    <TextBlock Grid.Column="3" Text="平均大小" Style="{StaticResource HeaderTextStyle}" />
+                                    <TextBlock Grid.Column="4" Text="占比" Style="{StaticResource HeaderTextStyle}" />
+                                    <TextBlock Grid.Column="5" Text="最大单文件" Style="{StaticResource HeaderTextStyle}" />
+                                </Grid>
+                                <ListBox Grid.Row="1" ItemsSource="{Binding FileTypes}" Margin="8,0" BorderThickness="0"
+                                         Background="Transparent" core:ScrollChaining.Enabled="True"
+                                         VirtualizingStackPanel.IsVirtualizing="True"
+                                         VirtualizingStackPanel.VirtualizationMode="Recycling"
+                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                         ItemContainerStyle="{StaticResource FileRowItemStyle}">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type models:FileTypeStat}">
+                                            <Grid MinHeight="24">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="130" />
+                                                    <ColumnDefinition Width="100" />
+                                                    <ColumnDefinition Width="90" />
+                                                    <ColumnDefinition Width="90" />
+                                                    <ColumnDefinition Width="90" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Grid.Column="0" Style="{StaticResource CellTextStyle}">
+                                                    <Run Text="{Binding CategoryName, Mode=OneWay}" />
+                                                    <Run Text=" · " Foreground="{DynamicResource FaintTextBrush}" />
+                                                    <Run Text="{Binding Extension, Mode=OneWay}"
+                                                         Foreground="{DynamicResource TextSecondaryBrush}" />
+                                                </TextBlock>
+                                                <TextBlock Grid.Column="1" Text="{Binding CountText}"
+                                                           Style="{StaticResource CellSecondaryTextStyle}" />
+                                                <TextBlock Grid.Column="2" Text="{Binding TotalText}"
+                                                           Style="{StaticResource CellTextStyle}" />
+                                                <TextBlock Grid.Column="3" Text="{Binding AverageText}"
+                                                           Style="{StaticResource CellSecondaryTextStyle}" />
+                                                <TextBlock Grid.Column="4" Text="{Binding RatioText}"
+                                                           Style="{StaticResource CellSecondaryTextStyle}" />
+                                                <TextBlock Grid.Column="5" Text="{Binding MaxText}"
+                                                           Style="{StaticResource CellSecondaryTextStyle}" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </Grid>
+
+                            <!-- ③ 最大的文件 / ④ 临时文件 / ⑥ 最旧的文件：共用一个模板 -->
+                            <Grid Visibility="{Binding IsLargestSection, Converter={StaticResource BoolToVis}}">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <Grid Grid.Row="0" Margin="14,0,26,4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="90" />
+                                        <ColumnDefinition Width="120" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="文件" Style="{StaticResource HeaderTextStyle}" />
+                                    <TextBlock Grid.Column="1" Text="大小" Style="{StaticResource HeaderTextStyle}" />
+                                    <TextBlock Grid.Column="2" Text="修改时间" Style="{StaticResource HeaderTextStyle}" />
+                                </Grid>
+                                <ListBox Grid.Row="1" ItemsSource="{Binding LargestFiles}" Margin="8,0" BorderThickness="0"
+                                         Background="Transparent" core:ScrollChaining.Enabled="True"
+                                         VirtualizingStackPanel.IsVirtualizing="True"
+                                         VirtualizingStackPanel.VirtualizationMode="Recycling"
+                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                         ItemContainerStyle="{StaticResource FileRowItemStyle}"
+                                         ItemTemplate="{StaticResource FileEntryTemplate}" />
+                            </Grid>
+
+                            <Grid Visibility="{Binding IsTemporarySection, Converter={StaticResource BoolToVis}}">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <Grid Grid.Row="0" Margin="14,0,26,4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="90" />
+                                        <ColumnDefinition Width="120" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="文件" Style="{StaticResource HeaderTextStyle}" />
+                                    <TextBlock Grid.Column="1" Text="大小" Style="{StaticResource HeaderTextStyle}" />
+                                    <TextBlock Grid.Column="2" Text="修改时间" Style="{StaticResource HeaderTextStyle}" />
+                                </Grid>
+                                <ListBox Grid.Row="1" ItemsSource="{Binding TemporaryFiles}" Margin="8,0" BorderThickness="0"
+                                         Background="Transparent" core:ScrollChaining.Enabled="True"
+                                         VirtualizingStackPanel.IsVirtualizing="True"
+                                         VirtualizingStackPanel.VirtualizationMode="Recycling"
+                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                         ItemContainerStyle="{StaticResource FileRowItemStyle}"
+                                         ItemTemplate="{StaticResource FileEntryTemplate}" />
+                            </Grid>
+
+                            <Grid Visibility="{Binding IsOldSection, Converter={StaticResource BoolToVis}}">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <Grid Grid.Row="0" Margin="14,0,26,4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="90" />
+                                        <ColumnDefinition Width="120" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="文件" Style="{StaticResource HeaderTextStyle}" />
+                                    <TextBlock Grid.Column="1" Text="大小" Style="{StaticResource HeaderTextStyle}" />
+                                    <TextBlock Grid.Column="2" Text="修改时间" Style="{StaticResource HeaderTextStyle}" />
+                                </Grid>
+                                <ListBox Grid.Row="1" ItemsSource="{Binding OldFiles}" Margin="8,0" BorderThickness="0"
+                                         Background="Transparent" core:ScrollChaining.Enabled="True"
+                                         VirtualizingStackPanel.IsVirtualizing="True"
+                                         VirtualizingStackPanel.VirtualizationMode="Recycling"
+                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                         ItemContainerStyle="{StaticResource FileRowItemStyle}"
+                                         ItemTemplate="{StaticResource FileEntryTemplate}" />
+                            </Grid>
+
+                            <!-- ⑤ 重复文件 -->
+                            <Grid Visibility="{Binding IsDuplicateSection, Converter={StaticResource BoolToVis}}">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <Grid Grid.Row="0" Margin="14,0,26,4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="90" />
+                                        <ColumnDefinition Width="120" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="内容相同的文件" Style="{StaticResource HeaderTextStyle}" />
+                                    <TextBlock Grid.Column="1" Text="大小" Style="{StaticResource HeaderTextStyle}" />
+                                    <TextBlock Grid.Column="2" Text="修改时间" Style="{StaticResource HeaderTextStyle}" />
+                                </Grid>
+                                <ListBox Grid.Row="1" ItemsSource="{Binding DuplicateGroups}" Margin="8,0" BorderThickness="0"
+                                         Background="Transparent" core:ScrollChaining.Enabled="True"
+                                         VirtualizingStackPanel.IsVirtualizing="True"
+                                         VirtualizingStackPanel.VirtualizationMode="Recycling"
+                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                         ItemContainerStyle="{StaticResource FileRowItemStyle}">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type models:DuplicateGroup}">
+                                            <StackPanel Margin="0,4,0,4">
+                                                <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="SemiBold" />
+                                                <TextBlock Text="{Binding WastedLabel}" FontSize="10.5" Margin="0,2,0,3"
+                                                           Foreground="{DynamicResource AccentBrush}" />
+                                                <ItemsControl ItemsSource="{Binding Files}">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate DataType="{x:Type models:DiskFileEntry}">
+                                                            <Grid MinHeight="22" ToolTip="{Binding FullPath}">
+                                                                <Grid.ContextMenu>
+                                                                    <ContextMenu Style="{StaticResource DarkContextMenuStyle}">
+                                                                        <ContextMenu.Resources>
+                                                                            <Style TargetType="MenuItem" BasedOn="{StaticResource DarkMenuLeafItemStyle}" />
+                                                                            <Style TargetType="Separator" BasedOn="{StaticResource DarkMenuSeparatorStyle}" />
+                                                                        </ContextMenu.Resources>
+                                                                        <MenuItem Header="打开" Command="{Binding Actions.OpenCommand}"
+                                                                                  CommandParameter="{Binding}" />
+                                                                        <MenuItem Header="在资源管理器中显示" Command="{Binding Actions.RevealCommand}"
+                                                                                  CommandParameter="{Binding}" />
+                                                                        <Separator />
+                                                                        <MenuItem Header="复制完整路径" Command="{Binding Actions.CopyPathCommand}"
+                                                                                  CommandParameter="{Binding}" />
+                                                                        <MenuItem Header="删除到回收站" Command="{Binding Actions.DeleteCommand}"
+                                                                                  CommandParameter="{Binding}" />
+                                                                        <MenuItem Header="永久删除…" Foreground="{DynamicResource DangerBrush}"
+                                                                                  Command="{Binding Actions.DeletePermanentlyCommand}"
+                                                                                  CommandParameter="{Binding}" />
+                                                                    </ContextMenu>
+                                                                </Grid.ContextMenu>
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="*" />
+                                                                    <ColumnDefinition Width="90" />
+                                                                    <ColumnDefinition Width="120" />
+                                                                </Grid.ColumnDefinitions>
+                                                                <TextBlock Grid.Column="0" Text="{Binding FullPath}"
+                                                                           Style="{StaticResource CellSecondaryTextStyle}" />
+                                                                <TextBlock Grid.Column="1" Text="{Binding SizeText}"
+                                                                           Style="{StaticResource CellSecondaryTextStyle}" />
+                                                                <TextBlock Grid.Column="2" Text="{Binding ModifiedText}"
+                                                                           Style="{StaticResource CellSecondaryTextStyle}" />
+                                                            </Grid>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </Grid>
+                        </Grid>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Grid>
+
+        <!-- ===================== 主体：AppData 清理（复用原工具视图） ===================== -->
+        <!-- TreeSize 的「用户」页签那种感觉：直接复用原「AppData 清理」页面，不复制一份代码。
+             视图实例由 code-behind 在首次切到该页签时创建（原工具入口照旧保留）。 -->
+        <ContentControl x:Name="AppDataHost" Grid.Row="1"
+                        Visibility="{Binding IsAppDataTab, Converter={StaticResource BoolToVis}}" />
+
+        <!-- ===================== 状态栏 ===================== -->
+        <Border Grid.Row="2" Margin="20,10,20,12" Background="{DynamicResource InputBackgroundBrush}"
+                CornerRadius="{DynamicResource ControlCornerRadius}" Padding="12,8"
+                Visibility="{Binding IsDiskTab, Converter={StaticResource BoolToVis}}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="{Binding StatusText}" FontSize="11.5"
+                           Foreground="{DynamicResource TextSecondaryBrush}"
+                           TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="1" Text="{Binding ProgressText}" FontSize="11.5" Margin="14,0,0,0"
+                           Foreground="{DynamicResource TextSecondaryBrush}" />
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

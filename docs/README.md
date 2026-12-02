@@ -50,6 +50,7 @@
 | 🗂️ 打开方式 | 把本工具登记进 Windows 右键「打开方式」：**按文件类型自动分流 / 以文本方式 / 以压缩包方式** 3 个入口；PDF / 图片 / Word / Excel / PPT / 压缩包 / 音视频 / 文本自动找对应工具；开关在主页设置（只有 Release / 发布版可开），关掉后启动自动清理旧条目；只写 HKCU、不需要管理员 | [tools/open-with.md](tools/open-with.md) |
 | ⬆️ 软件升级器 | 用系统自带的 winget 读出本机已安装应用与可用版本；逐个勾选 / Ctrl·Shift 多选行 / 全选 / 全不选 / 反选后一键批量升级，带搜索过滤、升级前确认、逐个进度与日志、可取消；包 Id 白名单校验、扫描只读、不需要管理员 | [tools/software-updater.md](tools/software-updater.md) |
 | 🧩 应用管理器 | 仿 Windows「设置 → 应用 → 安装的应用」：列出注册表里登记的桌面应用（名称 / 发布者 / 版本 / 占用大小 / 安装日期 / 所在盘），按驱动器筛选、按名称·安装日期·占用大小·发布者排序并切正逆序，每行右侧直接「卸载」「修改」（走应用自己登记的入口，确认后执行，完成自动重扫）；只读注册表 | [tools/app-manager.md](tools/app-manager.md) |
+| 💽 磁盘分析器 | 仿 TreeSize：扫描任意磁盘 / 文件夹，目录树 + 饼图 / 矩形树图看清空间被谁占了；再按**文件类型 / 最大的文件 / 临时文件 / 重复文件 / 最旧的文件**分类清理，右键可定位、复制路径、算 SHA-256、删除（默认进回收站，盘符根与系统目录禁删）；CSV 导出 Excel 直开；原「AppData 清理」已并入第二个页签 | [tools/disk-analyzer.md](tools/disk-analyzer.md) |
 | 🧹 AppData 清理 | 扫描 `%LOCALAPPDATA%` / `%APPDATA%` / LocalLow，按大小 / 修改时间 / 匹配应用展示；支持全局 AI 联网分析文件用途和删除风险，分析记录在文件还在时一直保留，删除默认进回收站，系统保护目录禁止删除 | [tools/appdata-cleaner.md](tools/appdata-cleaner.md) |
 | 🚀 软件启动器 | 把常用的 exe / 快捷方式收进图标墙，双击启动；右侧看软件全名 / 目标路径 / 版本 / 大小，可重命名、换图标、删除，一键清空失效快捷方式与已卸载的软件；勾选的程序还能随工具集一起启动 | [tools/launcher.md](tools/launcher.md) |
 | 🖥️ 任务管理器 | 系统 CPU / 内存 / GPU / 逐块物理硬盘读写实时监测 + 底部 CPU / 内存 / GPU / 磁盘 实时折线走势 + 进程列表（可拖列宽、点列头排序、默认按前台 / 后台 / 系统应用分组且分组头可折叠，列头带整机总占用；搜索支持名称 / PID / 端口且空格分词）+ 进程详情与结束任务（Process.Kill → taskkill → wmic 三级后备）；需要管理员权限时按需弹 UAC 重启提权 | [tools/task-manager.md](tools/task-manager.md) |
