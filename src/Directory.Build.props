@@ -1,0 +1,13 @@
+<Project>
+
+  <!-- src 下所有库/工具工程的公共属性：新增 Tools.* 项目只要写自己的差异项。
+       注意：显式 Import 上一级 Directory.Build.props，否则 MSBuild 找到本文件后就不再向上找。 -->
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)..'))" />
+
+  <PropertyGroup>
+    <!-- 默认 TFM；需要 WinRT 投影（19041+）的工程在各自 csproj 里覆盖。 -->
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+
+</Project>

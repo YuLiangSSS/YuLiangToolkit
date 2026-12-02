@@ -6,9 +6,6 @@
        TFM 带 win10.0.19041：被引用的录屏工程是这个 TFM。 -->
   <PropertyGroup>
     <TargetFramework>net9.0-windows10.0.19041.0</TargetFramework>
-    <UseWPF>true</UseWPF>
-    <RootNamespace>YuLiangToolkit.Tools.MediaEditor</RootNamespace>
-    <AssemblyName>YuLiangToolkit.Tools.MediaEditor</AssemblyName>
   </PropertyGroup>
 
   <ItemGroup>

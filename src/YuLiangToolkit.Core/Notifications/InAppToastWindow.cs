@@ -49,8 +49,15 @@ public sealed class InAppToastWindow : Window
             Stacks[corner] = stack;
         }
 
-        // 超过上限：先把最早的那条淡出（不阻塞新通知）
-        while (stack.Count >= MaxStack) stack[0].CloseAnimated();
+        // 超过上限：先把最早的那条移出堆叠再淡出。
+        // 注意不能只调 CloseAnimated 等 Closed 事件：淡出要 140ms，期间 Count 不变，
+        // 连续来通知时这个 while 会原地打转（UI 线程卡死）。
+        while (stack.Count >= MaxStack)
+        {
+            var oldest = stack[0];
+            stack.RemoveAt(0);
+            oldest.CloseAnimated();
+        }
 
         var toast = new InAppToastWindow(request, corner, duration);
         stack.Add(toast);

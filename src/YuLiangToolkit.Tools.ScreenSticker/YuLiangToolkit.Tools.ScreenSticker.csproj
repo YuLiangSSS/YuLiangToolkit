@@ -4,12 +4,6 @@
        调层级 / 单独强制置顶；工具页负责选图、最近使用与贴纸管理。
        依赖 Core（配置 / MVVM / 最近列表轮子）；GIF / 动图 WebP 的逐帧解码用 SkiaSharp
        （MIT；Windows 自带的 WIC 不解 WebP、也解不了部分帧尺寸不一致的 GIF）。 -->
-  <PropertyGroup>
-    <TargetFramework>net9.0-windows</TargetFramework>
-    <UseWPF>true</UseWPF>
-    <RootNamespace>YuLiangToolkit.Tools.ScreenSticker</RootNamespace>
-    <AssemblyName>YuLiangToolkit.Tools.ScreenSticker</AssemblyName>
-  </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\YuLiangToolkit.Core\YuLiangToolkit.Core.csproj" />

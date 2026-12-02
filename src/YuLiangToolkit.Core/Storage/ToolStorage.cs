@@ -287,21 +287,7 @@ public sealed class ToolStorage
     }
 
     /// <summary>把相对路径解析为绝对路径，并阻止越出功能数据目录（含 <c>..</c> 或绝对路径时抛异常）。</summary>
-    private string ResolvePath(string relativePath)
-    {
-        if (string.IsNullOrWhiteSpace(relativePath))
-            throw new ArgumentException("相对路径不能为空", nameof(relativePath));
-
-        var normalized = relativePath.Replace('/', Path.DirectorySeparatorChar).Trim();
-        if (Path.IsPathRooted(normalized))
-            throw new ArgumentException($"请使用相对路径（不要带盘符/根目录）：{relativePath}", nameof(relativePath));
-
-        var full = Path.GetFullPath(Path.Combine(Directory, normalized));
-        var prefix = Directory.EndsWith(Path.DirectorySeparatorChar) ? Directory : Directory + Path.DirectorySeparatorChar;
-        if (!full.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-            throw new ArgumentException($"路径越出数据目录（不允许 .. 跳出）：{relativePath}", nameof(relativePath));
-        return full;
-    }
+    private string ResolvePath(string relativePath) => SafePath.ResolveUnder(Directory, relativePath, "数据目录");
 
     /// <summary>写文件前的准备：建目录 + 处理重名，返回最终要写入的完整路径。</summary>
     private string? PrepareWrite(string relativePath, bool overwrite)

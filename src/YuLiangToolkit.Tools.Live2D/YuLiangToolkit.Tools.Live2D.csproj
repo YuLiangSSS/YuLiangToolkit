@@ -8,9 +8,6 @@
        不用第三方包）。宿主主程序与自检工程本来就是 19041，兼容。 -->
   <PropertyGroup>
     <TargetFramework>net9.0-windows10.0.19041.0</TargetFramework>
-    <UseWPF>true</UseWPF>
-    <RootNamespace>YuLiangToolkit.Tools.Live2D</RootNamespace>
-    <AssemblyName>YuLiangToolkit.Tools.Live2D</AssemblyName>
     <!-- 自写软件光栅化 / Cubism Core P/Invoke 需要 unsafe -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- 内置模型的输出目录：exe 旁边 Live2D\Models\<模型名>\... -->

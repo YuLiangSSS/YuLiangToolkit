@@ -5,9 +5,6 @@
        麦克风 / 扬声器用 WASAPI（Win 自带，零新增 NuGet 包），FFmpeg 仍由用户系统提供。 -->
   <PropertyGroup>
     <TargetFramework>net9.0-windows10.0.19041.0</TargetFramework>
-    <UseWPF>true</UseWPF>
-    <RootNamespace>YuLiangToolkit.Tools.ScreenRecorder</RootNamespace>
-    <AssemblyName>YuLiangToolkit.Tools.ScreenRecorder</AssemblyName>
   </PropertyGroup>
 
   <ItemGroup>

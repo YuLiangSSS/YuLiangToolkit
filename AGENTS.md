@@ -70,6 +70,7 @@ git add -A; git commit -m "<中文提交信息>"   # ③ 提交：每轮改动�
 | 我要… | 看 |
 | --- | --- |
 | 全貌 / 流程 / 硬性规则 | 本文件 |
+| 分层 / 目录 / 类型结构 / 新增工具步骤 | [`docs/dev/architecture.md`](docs/dev/architecture.md) |
 | 验证纪律 | [`docs/dev/verification.md`](docs/dev/verification.md) |
 | 轮子 / 目录 / 新功能 | `src/YuLiangToolkit.Core/` 源码注释；复制 `src/YuLiangToolkit.Tools.Sample/` |
 | 工具分类 / 类别图标描述 | 工具里的 `ITool.CategoryPath` + `Models/ShellCategories.cs` |

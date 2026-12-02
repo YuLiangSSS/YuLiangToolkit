@@ -65,13 +65,34 @@ public sealed class ToolCache
     public string PathOf(params string[] parts) => ResolvePath(Path.Combine(parts));
 
     /// <summary>缓存文件夹当前占用（字节）；不存在或读不了返回 0。</summary>
-    public long TotalSize()
+    public long TotalSize() => MeasureDirectory(Directory);
+
+    /// <summary>缓存文件夹里的文件数（递归）；不存在返回 0。</summary>
+    public int FileCount() => CountFilesIn(Directory);
+
+    /// <summary>清空缓存文件夹里的全部内容（保留文件夹本身，下次写入照常）。</summary>
+    public bool Clear() => ClearDirectory(Directory);
+
+    /// <summary>统计任意目录的递归文件数（不存在 / 不可读返回 0）。清理列表也复用它。</summary>
+    internal static int CountFilesIn(string directory)
     {
-        if (!Exists) return 0;
+        try
+        {
+            return System.IO.Directory.Exists(directory)
+                ? System.IO.Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories).Take(int.MaxValue).Count()
+                : 0;
+        }
+        catch { return 0; }
+    }
+
+    /// <summary>统计任意目录的递归占用（不存在 / 不可读返回 0）。</summary>
+    internal static long MeasureDirectory(string directory)
+    {
         long total = 0;
         try
         {
-            foreach (var file in System.IO.Directory.EnumerateFiles(Directory, "*", SearchOption.AllDirectories))
+            if (!System.IO.Directory.Exists(directory)) return 0;
+            foreach (var file in System.IO.Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories))
             {
                 try { total += new FileInfo(file).Length; } catch { /* 单个文件失败忽略 */ }
             }
@@ -80,25 +101,17 @@ public sealed class ToolCache
         return total;
     }
 
-    /// <summary>缓存文件夹里的文件数（递归）；不存在返回 0。</summary>
-    public int FileCount()
-    {
-        if (!Exists) return 0;
-        try { return System.IO.Directory.EnumerateFiles(Directory, "*", SearchOption.AllDirectories).Count(); }
-        catch { return 0; }
-    }
-
-    /// <summary>清空缓存文件夹里的全部内容（保留文件夹本身，下次写入照常）。</summary>
-    public bool Clear()
+    /// <summary>清空任意目录的内容但保留目录本身（不存在 = 已清空）；清理列表也复用它。</summary>
+    internal static bool ClearDirectory(string directory)
     {
         try
         {
-            if (!Exists) return true;
-            foreach (var file in System.IO.Directory.GetFiles(Directory, "*", SearchOption.AllDirectories))
+            if (!System.IO.Directory.Exists(directory)) return true;
+            foreach (var file in System.IO.Directory.GetFiles(directory, "*", SearchOption.AllDirectories))
             {
                 try { File.Delete(file); } catch { /* 单个文件失败继续 */ }
             }
-            foreach (var dir in System.IO.Directory.GetDirectories(Directory, "*", SearchOption.AllDirectories)
+            foreach (var dir in System.IO.Directory.GetDirectories(directory, "*", SearchOption.AllDirectories)
                          .OrderByDescending(d => d.Length))   // 先删深的，再删浅的
             {
                 try { System.IO.Directory.Delete(dir, recursive: true); } catch { /* 忽略 */ }
@@ -134,19 +147,5 @@ public sealed class ToolCache
     }
 
     /// <summary>把相对路径解析为绝对路径，并阻止越出缓存目录（含 <c>..</c> 或绝对路径时抛异常）。</summary>
-    private string ResolvePath(string relativePath)
-    {
-        if (string.IsNullOrWhiteSpace(relativePath))
-            throw new ArgumentException("相对路径不能为空", nameof(relativePath));
-
-        var normalized = relativePath.Replace('/', Path.DirectorySeparatorChar).Trim();
-        if (Path.IsPathRooted(normalized))
-            throw new ArgumentException($"请使用相对路径（不要带盘符/根目录）：{relativePath}", nameof(relativePath));
-
-        var full = Path.GetFullPath(Path.Combine(Directory, normalized));
-        var prefix = Directory.EndsWith(Path.DirectorySeparatorChar) ? Directory : Directory + Path.DirectorySeparatorChar;
-        if (!full.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-            throw new ArgumentException($"路径越出缓存目录（不允许 .. 跳出）：{relativePath}", nameof(relativePath));
-        return full;
-    }
+    private string ResolvePath(string relativePath) => SafePath.ResolveUnder(Directory, relativePath, "缓存目录");
 }

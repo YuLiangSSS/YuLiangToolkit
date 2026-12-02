@@ -5,9 +5,6 @@
        （拖动 / 缩放 / 置顶 / 多张同时存在），避免再造一套窗口生命周期。 -->
   <PropertyGroup>
     <TargetFramework>net9.0-windows10.0.19041.0</TargetFramework>
-    <UseWPF>true</UseWPF>
-    <RootNamespace>YuLiangToolkit.Tools.Screenshot</RootNamespace>
-    <AssemblyName>YuLiangToolkit.Tools.Screenshot</AssemblyName>
   </PropertyGroup>
 
   <ItemGroup>

@@ -90,6 +90,7 @@
 
 | 想干什么 | 看哪里 |
 | --- | --- |
+| 分层 / 目录 / 类型结构 / 新增工具步骤 | [dev/architecture.md](dev/architecture.md) |
 | 踩过的坑、别做什么 | [dev/pitfalls.md](dev/pitfalls.md) |
 | 工具页区块可拖拽 / 布局记忆 / 恢复默认布局（新页面照这个做） | [dev/layout.md](dev/layout.md) |
 | 验证纪律：这轮该跑哪些自检组 / 全量例外 / 验证预算 | [dev/verification.md](dev/verification.md) |

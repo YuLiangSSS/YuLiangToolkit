@@ -8,9 +8,6 @@
        不引第三方包）。宿主主程序与自检工程本来就是 19041，兼容；音频走 WASAPI（纯 P/Invoke，不挑 TFM）。 -->
   <PropertyGroup>
     <TargetFramework>net9.0-windows10.0.19041.0</TargetFramework>
-    <UseWPF>true</UseWPF>
-    <RootNamespace>YuLiangToolkit.Tools.ChatRoom</RootNamespace>
-    <AssemblyName>YuLiangToolkit.Tools.ChatRoom</AssemblyName>
   </PropertyGroup>
 
   <ItemGroup>

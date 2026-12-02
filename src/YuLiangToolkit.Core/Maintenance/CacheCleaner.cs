@@ -211,48 +211,9 @@ public static class CacheCleaner
         => string.Equals(Path.GetFileName(path), RuntimeReadme.CacheReadmeFileName,
             StringComparison.OrdinalIgnoreCase);
 
-    private static int CountFiles(string directory)
-    {
-        try
-        {
-            return Directory.Exists(directory)
-                ? Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories).Take(int.MaxValue).Count()
-                : 0;
-        }
-        catch { return 0; }
-    }
+    private static int CountFiles(string directory) => ToolCache.CountFilesIn(directory);
 
-    private static long FolderSize(string directory)
-    {
-        long total = 0;
-        try
-        {
-            if (!Directory.Exists(directory)) return 0;
-            foreach (var file in Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories))
-            {
-                try { total += new FileInfo(file).Length; } catch { /* 单个文件失败忽略 */ }
-            }
-        }
-        catch { /* 目录不可读忽略 */ }
-        return total;
-    }
+    private static long FolderSize(string directory) => ToolCache.MeasureDirectory(directory);
 
-    private static bool DeleteContents(string directory)
-    {
-        try
-        {
-            if (!Directory.Exists(directory)) return true;
-            foreach (var file in Directory.GetFiles(directory, "*", SearchOption.AllDirectories))
-            {
-                try { File.Delete(file); } catch { /* 单个文件失败继续 */ }
-            }
-            foreach (var child in Directory.GetDirectories(directory, "*", SearchOption.AllDirectories)
-                         .OrderByDescending(p => p.Length))   // 先删深的
-            {
-                try { Directory.Delete(child, recursive: true); } catch { /* 忽略 */ }
-            }
-            return true;
-        }
-        catch { return false; }
-    }
+    private static bool DeleteContents(string directory) => ToolCache.ClearDirectory(directory);
 }

@@ -5,12 +5,6 @@
        分层和 Tools.Games 同一个思路：纯逻辑（Core/：解析 / 导入 / 判定 / 时钟）→ ViewModel → 自绘 View。
        ⚠ 独立工程而不是塞进 Tools.Games：依赖面（OsuParsers / NAudio）和自检组都完全不同，
           塞进去会让 Games 工程的自检映射变得含糊。 -->
-  <PropertyGroup>
-    <TargetFramework>net9.0-windows</TargetFramework>
-    <UseWPF>true</UseWPF>
-    <RootNamespace>YuLiangToolkit.Tools.Vsrg</RootNamespace>
-    <AssemblyName>YuLiangToolkit.Tools.Vsrg</AssemblyName>
-  </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\YuLiangToolkit.Core\YuLiangToolkit.Core.csproj" />

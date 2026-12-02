@@ -31,59 +31,8 @@
 
   <ItemGroup>
     <ProjectReference Include="src\YuLiangToolkit.Core\YuLiangToolkit.Core.csproj" />
-    <ProjectReference Include="src\YuLiangToolkit.Tools.AudioTools\YuLiangToolkit.Tools.AudioTools.csproj" />
-    <ProjectReference Include="src\YuLiangToolkit.Tools.VideoToGif\YuLiangToolkit.Tools.VideoToGif.csproj" />
-    <ProjectReference Include="src\YuLiangToolkit.Tools.MediaPlayer\YuLiangToolkit.Tools.MediaPlayer.csproj" />
-    <ProjectReference Include="src\YuLiangToolkit.Tools.PictureViewer\YuLiangToolkit.Tools.PictureViewer.csproj" />
-    <ProjectReference Include="src\YuLiangToolkit.Tools.PdfReader\YuLiangToolkit.Tools.PdfReader.csproj" />
-    <ProjectReference Include="src\YuLiangToolkit.Tools.WordViewer\YuLiangToolkit.Tools.WordViewer.csproj" />
-    <ProjectReference Include="src\YuLiangToolkit.Tools.ExcelViewer\YuLiangToolkit.Tools.ExcelViewer.csproj" />
-    <ProjectReference Include="src\YuLiangToolkit.Tools.PptViewer\YuLiangToolkit.Tools.PptViewer.csproj" />
-    <ProjectReference Include="src\YuLiangToolkit.Tools.BatchRename\YuLiangToolkit.Tools.BatchRename.csproj" />
-    <ProjectReference Include="src\YuLiangToolkit.Tools.TextEditor\YuLiangToolkit.Tools.TextEditor.csproj" />
-    <ProjectReference Include="src\YuLiangToolkit.Tools.Diary\YuLiangToolkit.Tools.Diary.csproj" />
-    <ProjectReference Include="src\YuLiangToolkit.Tools.Weather\YuLiangToolkit.Tools.Weather.csproj" />
-    <ProjectReference Include="src\YuLiangToolkit.Tools.Archive\YuLiangToolkit.Tools.Archive.csproj" />
-    <ProjectReference Include="src\YuLiangToolkit.Tools.FlashDownloader\YuLiangToolkit.Tools.FlashDownloader.csproj" />
-    <ProjectReference Include="src\YuLiangToolkit.Tools.ChatRoom\YuLiangToolkit.Tools.ChatRoom.csproj" />
-    <ProjectReference Include="src\YuLiangToolkit.Tools.Browser\YuLiangToolkit.Tools.Browser.csproj" />
-    <ProjectReference Include="src\YuLiangToolkit.Tools.MapDownloader\YuLiangToolkit.Tools.MapDownloader.csproj" />
-    <ProjectReference Include="src\YuLiangToolkit.Tools.OsuMania\YuLiangToolkit.Tools.OsuMania.csproj" />
-    <ProjectReference Include="src\YuLiangToolkit.Tools.BoardGames\YuLiangToolkit.Tools.BoardGames.csproj" />
-    <ProjectReference Include="src\YuLiangToolkit.Tools.Kps\YuLiangToolkit.Tools.Kps.csproj" />
-    <ProjectReference Include="src\YuLiangToolkit.Tools.SpugCaptcha\YuLiangToolkit.Tools.SpugCaptcha.csproj" />
-    <ProjectReference Include="src\YuLiangToolkit.Tools.Live2D\YuLiangToolkit.Tools.Live2D.csproj" />
-    <ProjectReference Include="src\YuLiangToolkit.Tools.ScreenSticker\YuLiangToolkit.Tools.ScreenSticker.csproj" />
-    <ProjectReference Include="src\YuLiangToolkit.Tools.Screenshot\YuLiangToolkit.Tools.Screenshot.csproj" />
-    <ProjectReference Include="src\YuLiangToolkit.Tools.ScreenPen\YuLiangToolkit.Tools.ScreenPen.csproj" />
-    <ProjectReference Include="src\YuLiangToolkit.Tools.Compressor\YuLiangToolkit.Tools.Compressor.csproj" />
-    <ProjectReference Include="src\YuLiangToolkit.Tools.ContextMenu\YuLiangToolkit.Tools.ContextMenu.csproj" />
-    <ProjectReference Include="src\YuLiangToolkit.Tools.OpenWith\YuLiangToolkit.Tools.OpenWith.csproj" />
-    <ProjectReference Include="src\YuLiangToolkit.Tools.ScreenRecorder\YuLiangToolkit.Tools.ScreenRecorder.csproj" />
-    <ProjectReference Include="src\YuLiangToolkit.Tools.MediaEditor\YuLiangToolkit.Tools.MediaEditor.csproj" />
-    <ProjectReference Include="src\YuLiangToolkit.Tools.SoftwareUpdater\YuLiangToolkit.Tools.SoftwareUpdater.csproj" />
-    <ProjectReference Include="src\YuLiangToolkit.Tools.Calculator\YuLiangToolkit.Tools.Calculator.csproj" />
-    <ProjectReference Include="src\YuLiangToolkit.Tools.RandomNumber\YuLiangToolkit.Tools.RandomNumber.csproj" />
-    <ProjectReference Include="src\YuLiangToolkit.Tools.NumberConverter\YuLiangToolkit.Tools.NumberConverter.csproj" />
-    <ProjectReference Include="src\YuLiangToolkit.Tools.FunctionPlot\YuLiangToolkit.Tools.FunctionPlot.csproj" />
-    <ProjectReference Include="src\YuLiangToolkit.Tools.Mail\YuLiangToolkit.Tools.Mail.csproj" />
-    <ProjectReference Include="src\YuLiangToolkit.Tools.MailSender\YuLiangToolkit.Tools.MailSender.csproj" />
-    <ProjectReference Include="src\YuLiangToolkit.Tools.Launcher\YuLiangToolkit.Tools.Launcher.csproj" />
-    <ProjectReference Include="src\YuLiangToolkit.Tools.MemeBoard\YuLiangToolkit.Tools.MemeBoard.csproj" />
-    <ProjectReference Include="src\YuLiangToolkit.Tools.TaskManager\YuLiangToolkit.Tools.TaskManager.csproj" />
-    <ProjectReference Include="src\YuLiangToolkit.Tools.StartupManager\YuLiangToolkit.Tools.StartupManager.csproj" />
-    <ProjectReference Include="src\YuLiangToolkit.Tools.AppManager\YuLiangToolkit.Tools.AppManager.csproj" />
-    <ProjectReference Include="src\YuLiangToolkit.Tools.AppDataCleaner\YuLiangToolkit.Tools.AppDataCleaner.csproj" />
-    <ProjectReference Include="src\YuLiangToolkit.Tools.Games\YuLiangToolkit.Tools.Games.csproj" />
-    <ProjectReference Include="src\YuLiangToolkit.Tools.Vsrg\YuLiangToolkit.Tools.Vsrg.csproj" />
-    <ProjectReference Include="src\YuLiangToolkit.Tools.WorldClock\YuLiangToolkit.Tools.WorldClock.csproj" />
-    <ProjectReference Include="src\YuLiangToolkit.Tools.Stopwatch\YuLiangToolkit.Tools.Stopwatch.csproj" />
-    <ProjectReference Include="src\YuLiangToolkit.Tools.Calendar\YuLiangToolkit.Tools.Calendar.csproj" />
-    <ProjectReference Include="src\YuLiangToolkit.Tools.NotificationLog\YuLiangToolkit.Tools.NotificationLog.csproj" />
-    <ProjectReference Include="src\YuLiangToolkit.Tools.Countdown\YuLiangToolkit.Tools.Countdown.csproj" />
-    <ProjectReference Include="src\YuLiangToolkit.Tools.Alarm\YuLiangToolkit.Tools.Alarm.csproj" />
-    <ProjectReference Include="src\YuLiangToolkit.Tools.TextConverter\YuLiangToolkit.Tools.TextConverter.csproj" />
-    <ProjectReference Include="src\YuLiangToolkit.Tools.Sample\YuLiangToolkit.Tools.Sample.csproj" />
+    <!-- 工具工程按目录约定自动引用：新增 src\YuLiangToolkit.Tools.*\YuLiangToolkit.Tools.*.csproj 不用再改本文件。 -->
+    <ProjectReference Include="src\YuLiangToolkit.Tools.*\YuLiangToolkit.Tools.*.csproj" />
   </ItemGroup>
 
 </Project>

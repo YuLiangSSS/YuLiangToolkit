@@ -25,11 +25,25 @@ public partial class ShortcutsSettingsView : UserControl
     {
         InitializeComponent();
 
+        // 视图每次进设置页都会新建；调试钩子订阅了全局注册表，离开时必须摘掉，
+        // 否则旧视图会被 ShortcutRegistry.Changed 一直强引用。
+        Unloaded += (_, _) => DetachRegistry();
+
         if (!IsDebugExpandRequested()) return;
 
         // DataContext 是在 XAML 里绑的，Loaded 那一刻可能还是 null：两个时机都试
         Loaded += (_, _) => ExpandForDebug();
         DataContextChanged += (_, _) => ExpandForDebug();
+    }
+
+    private ShortcutRegistry? _subscribedRegistry;
+
+    /// <summary>摘掉调试钩子对注册表的订阅（重复调用安全）。</summary>
+    private void DetachRegistry()
+    {
+        if (_subscribedRegistry is null) return;
+        _subscribedRegistry.Changed -= OnRegistryChangedForDebug;
+        _subscribedRegistry = null;
     }
 
     /// <summary>调试用：把整棵树展开，并在注册表刷新后保持展开。</summary>
@@ -50,7 +64,9 @@ public partial class ShortcutsSettingsView : UserControl
             registry.SetAllExpanded(true);
         }
 
-        registry.Changed -= OnRegistryChangedForDebug;
+        if (ReferenceEquals(_subscribedRegistry, registry)) return;
+        DetachRegistry();
+        _subscribedRegistry = registry;
         registry.Changed += OnRegistryChangedForDebug;
     }
 

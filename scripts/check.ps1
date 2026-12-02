@@ -527,6 +527,8 @@ function Get-SelfTestErrors {
     $mainText = Get-Content -LiteralPath $mainProject -Raw -Encoding UTF8
     $slnText = Get-Content -LiteralPath $solutionFile -Raw -Encoding UTF8
     $checkText = Get-Content -LiteralPath $checkProject -Raw -Encoding UTF8
+    # main csproj uses a wildcard ProjectReference so new tools do not need to edit it
+    $hasWildcardToolRef = $mainText.Contains('YuLiangToolkit.Tools.*\YuLiangToolkit.Tools.*.csproj')
     $noSelfCheckTools = @('Sample')
     foreach ($dir in (Get-ChildItem -LiteralPath $srcDir -Directory -ErrorAction SilentlyContinue)) {
         if ($dir.Name -notlike 'YuLiangToolkit.Tools.*') { continue }
@@ -537,7 +539,7 @@ function Get-SelfTestErrors {
         $rule = Resolve-Mapping $probe
         if (-not $rule) { $errors += ("tool project '{0}' has no mapping rule" -f $dir.Name) }
         elseif ($rule.Fallback) { $errors += ("tool project '{0}' only hits the fallback rule; add an explicit mapping" -f $dir.Name) }
-        if (-not $mainText.Contains($token)) { $errors += ("tool project '{0}' is not referenced by YuLiangTookit.csproj" -f $name) }
+        if (-not $hasWildcardToolRef -and -not $mainText.Contains($token)) { $errors += ("tool project '{0}' is not referenced by YuLiangTookit.csproj" -f $name) }
         if (-not $slnText.Contains($token)) { $errors += ("tool project '{0}' is not in YuLiangToolkit.sln" -f $name) }
         if (($noSelfCheckTools -notcontains $name) -and (-not $checkText.Contains($token))) {
             $errors += ("tool project '{0}' has no self-check group but is not whitelisted" -f $name)

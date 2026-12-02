@@ -8,9 +8,6 @@
          net9.0-windows10.0.19041.0（见 docs/dev/pitfalls.md「PDF 阅读器」）。 -->
   <PropertyGroup>
     <TargetFramework>net9.0-windows10.0.19041.0</TargetFramework>
-    <UseWPF>true</UseWPF>
-    <RootNamespace>YuLiangToolkit.Tools.PdfReader</RootNamespace>
-    <AssemblyName>YuLiangToolkit.Tools.PdfReader</AssemblyName>
   </PropertyGroup>
 
   <ItemGroup>

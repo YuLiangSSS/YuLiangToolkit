@@ -660,21 +660,8 @@ public static class ConfigArchive
         }
     }
 
-    /// <summary>目标完整路径必须落在根目录里面（不许 <c>..</c> / 换盘符逃出去，与 ToolStorage.ResolvePath 同一条约束）。</summary>
-    private static bool IsInsideRoot(string root, string target)
-    {
-        try
-        {
-            var rootFull = Path.GetFullPath(root);
-            var targetFull = Path.GetFullPath(target);
-            var prefix = rootFull.EndsWith(Path.DirectorySeparatorChar) ? rootFull : rootFull + Path.DirectorySeparatorChar;
-            return targetFull.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
-        }
-        catch
-        {
-            return false;
-        }
-    }
+    /// <summary>目标完整路径必须落在根目录里面（与 ToolStorage / ToolCache 共用 <see cref="SafePath"/> 的同一条约束）。</summary>
+    private static bool IsInsideRoot(string root, string target) => SafePath.IsUnder(root, target);
 
     private static ConfigArchiveResult Fail(string error) => new() { Ok = false, Error = error };
 
