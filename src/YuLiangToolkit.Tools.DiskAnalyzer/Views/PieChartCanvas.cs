@@ -145,14 +145,23 @@ public sealed class PieChartCanvas : FrameworkElement
         }
 
         // 饼图区域：左右各留一条给引线标签。留窄了名字会被截成「YuLiang…」，
-        // 所以按可用宽度给一个下限，宽度不够时宁可缩小饼也不缩标签。
+        // 所以按可用宽度给一个下限；但面板被拖得很窄时（用户会这么干），宁可整块不要标签、
+        // 把整个宽度还给饼 —— 否则饼缩成小圆点、旁边挂着几条被截断的文字，两边都看不清。
+        const double minUsefulRadius = 56;
         var labelWidth = Math.Clamp(width * 0.28, 110, 210);
         var radius = Math.Min((width - labelWidth * 2) / 2, (height - 24) / 2);
-        if (radius < 26)
+
+        if (radius < minUsefulRadius)
         {
-            // 窗口被拖得太小：只画一个圆，不画标签（引线会重叠成一团）
-            radius = Math.Max(10, Math.Min(width, height) / 2 - 6);
             labelWidth = 0;
+            radius = Math.Min(width, height) / 2 - 8;
+        }
+
+        if (radius < 12)
+        {
+            // 实在太小：只画一个圆，别出错
+            labelWidth = 0;
+            radius = Math.Max(4, Math.Min(width, height) / 2 - 4);
         }
 
         var center = new Point(width / 2, height / 2);

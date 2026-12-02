@@ -334,12 +334,15 @@
         <!-- ===================== 主体：磁盘分析 ===================== -->
         <Grid Grid.Row="1" Margin="20,10,20,0"
               Visibility="{Binding IsDiskTab, Converter={StaticResource BoolToVis}}">
+            <!-- 区块布局见 docs/dev/layout.md：每个相邻区块一条独立分隔条，尺寸记 Config\layout.json。
+                 设置面板关掉时它那列 + 分隔条列一起收成 0（MinWidth 也要跟着归零，否则列收不回去）。 -->
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="380" MinWidth="220" />
-                <ColumnDefinition Width="12" />
-                <ColumnDefinition Width="*" MinWidth="180" />
-                <!-- 设置面板：固定宽度，关掉时面板 Collapsed、列跟着收成 0 -->
-                <ColumnDefinition Width="{Binding IsSettingsVisible, Converter={StaticResource BoolToPaneLength}, ConverterParameter=404}" />
+                <ColumnDefinition Width="320" MinWidth="180" />   <!-- 左：目录树 -->
+                <ColumnDefinition Width="12" />                    <!-- 树 / 内容 分隔条 -->
+                <ColumnDefinition Width="*" MinWidth="200" />      <!-- 右：可视化 + 清单 -->
+                <ColumnDefinition Width="{Binding IsSettingsVisible, Converter={StaticResource BoolToPaneLength}, ConverterParameter=12}" />
+                <ColumnDefinition Width="{Binding IsSettingsVisible, Converter={StaticResource BoolToPaneLength}, ConverterParameter=340}"
+                                  MinWidth="{Binding IsSettingsVisible, Converter={StaticResource BoolToPaneLength}, ConverterParameter=240}" /> <!-- 设置面板（可拖宽，记忆在 layout.json） -->
             </Grid.ColumnDefinitions>
 
             <!-- ============ 左：目录树 ============ -->
@@ -534,16 +537,17 @@
                                 <Grid Grid.Row="0" Margin="14,0,26,4">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="18" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="82" />
-                                        <ColumnDefinition Width="86" />
+                                        <ColumnDefinition Width="*" MinWidth="70" />
+                                        <ColumnDefinition Width="68" />
+                                        <ColumnDefinition Width="58" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Grid.Column="1" Text="名称" Style="{StaticResource HeaderTextStyle}" />
                                     <TextBlock Grid.Column="2" Text="大小" Style="{StaticResource HeaderTextStyle}" />
                                     <TextBlock Grid.Column="3" Text="占比" Style="{StaticResource HeaderTextStyle}" />
                                     <TextBlock Grid.Column="4" Text="{Binding CurrentCountText}"
-                                               Style="{StaticResource HeaderTextStyle}" Margin="12,0,0,0" />
+                                               Style="{StaticResource HeaderTextStyle}" Margin="10,0,0,0"
+                                               TextTrimming="CharacterEllipsis" />
                                 </Grid>
 
                                 <ListBox x:Name="SubItemsList" Grid.Row="1" ItemsSource="{Binding CurrentEntries}"
@@ -593,9 +597,9 @@
 
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="18" />
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="82" />
-                                                    <ColumnDefinition Width="86" />
+                                                    <ColumnDefinition Width="*" MinWidth="60" />
+                                                    <ColumnDefinition Width="68" />
+                                                    <ColumnDefinition Width="58" />
                                                 </Grid.ColumnDefinitions>
 
                                                 <TextBlock Grid.Column="0" Text="{Binding Icon}" FontSize="12"
@@ -829,8 +833,12 @@
                 </Border>
             </Grid>
 
-            <!-- ============ 右：设置面板（关掉时整块收起，不占位） ============ -->
-            <Border Grid.Column="4" Margin="12,0,0,0" Padding="16,14" ClipToBounds="True"
+            <!-- ============ 右：设置面板（可拖宽 / 双击恢复默认；关掉时整块连列一起收起） ============ -->
+            <core:PaneSplitter Grid.Column="3" Style="{StaticResource PaneSplitterVerticalStyle}"
+                               Key="disk-analyzer.设置面板宽度"
+                               Visibility="{Binding IsSettingsVisible, Converter={StaticResource BoolToVis}}" />
+
+            <Border Grid.Column="4" Padding="16,14" ClipToBounds="True"
                     Visibility="{Binding IsSettingsVisible, Converter={StaticResource BoolToVis}}"
                     Style="{StaticResource CardStyle}">
                 <DockPanel>
@@ -847,12 +855,12 @@
                         </Button>
                     </Grid>
 
-                    <TextBlock DockPanel.Dock="Bottom" FontSize="10.5" TextWrapping="Wrap" Margin="0,8,0,0"
+                    <TextBlock DockPanel.Dock="Bottom" FontSize="10.5" TextWrapping="Wrap" Margin="0,8,14,0"
                                Foreground="{DynamicResource TextSecondaryBrush}"
-                               Text="所有选项改完立即保存，不用点确定。" />
+                               Text="改完立即保存，不用点确定。面板宽度可拖，双击分隔条恢复默认。" />
 
                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                        <StackPanel Margin="0,0,14,0">
+                        <StackPanel Margin="0,0,10,0">
 
                             <!-- ===== 删除方式 ===== -->
                             <TextBlock Text="删除方式" FontSize="11.5" FontWeight="SemiBold" Margin="0,6,0,2" />
