@@ -33,7 +33,7 @@
 | 🎼 osu!mania 谱面编辑器 | 边听边摆 note（普通键 / LN / 右键删），音频设备位置精确同步，大量 note 自绘不卡 | [tools/osu-mania-editor.md](tools/osu-mania-editor.md) |
 | 🎹 osu! Key 转换器 | 低键数 mania 谱面「复制列 / 插空白列」加成高键数（2~10 可选） | [tools/osu-key-converter.md](tools/osu-key-converter.md) |
 | 🍜 osu! LN 转换器 | 按 14 档强度把普通键改成 LN（长条），可选保留原 LN / 修尾巴 | [tools/osu-ln-transformer.md](tools/osu-ln-transformer.md) |
-| ⭐ osu! 等级计算器 | 拖入 mania 谱面算星数与等级，批量表格可按任意列正 / 逆序排序；等级按 8K 谱面拟合（只对 8K 有参考意义），SR 通用 | [tools/osu-level-calculator.md](tools/osu-level-calculator.md) |
+| ⭐ osu! 等级计算器 | 拖入 mania 谱面算星数与等级，结果表随行数向下延伸、可按任意列正 / 逆序排序；等级按 8K 谱面拟合（只对 8K 有参考意义），SR 通用 | [tools/osu-level-calculator.md](tools/osu-level-calculator.md) |
 | 🎹 KPS 按键统计 | 实时 KPS / 每键计数器 / 键位可视化 + 透明置顶 Overlay（支持强制置顶）；4K~8K 预设、改键、单键图片、音符效果、键音、全局热键（功能灵感来源 DmNote，独立重写） | [tools/kps.md](tools/kps.md) |
 | 🐟 Live2D 桌宠 | 内置 Live2D 模型测试台 + 桌面宠物：参数 / 部件 / 动作 / 表情 / 物理逐项调试，透明置顶、可拖动、眼睛跟随鼠标、点击穿透，桌宠窗口最大 2000 宽且可高过屏幕（滚轮以鼠标为中心缩放） | [tools/live2d.md](tools/live2d.md) |
 | 📌 屏幕贴纸 | 把任意图片贴到桌面上：每张一个独立透明窗口，多选 / 拖入 / 剪贴板贴图，按图片原始尺寸出现；GIF / APNG / 动图 WebP 完整动画并可调播放速度（按真实内容识别格式）；自由拖动 / 四边四角自由拉伸（Shift 等比）/ 滚轮缩放 / 调层级 / 单独强制置顶，支持单张 / 批量恢复默认，带最近使用与贴纸管理 | [tools/screen-sticker.md](tools/screen-sticker.md) |

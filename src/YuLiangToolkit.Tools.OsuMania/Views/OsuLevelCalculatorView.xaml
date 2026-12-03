@@ -6,7 +6,6 @@
              AllowDrop="True" DragOver="OnDragOver" Drop="OnDrop">
 
     <UserControl.Resources>
-        <views:ScrollBarWidthConverter x:Key="ScrollBarWidth" />
         <views:SortHeaderTextConverter x:Key="SortHeaderText" />
 
         <!-- 表头按钮：平时像普通表头文字，鼠标移上去才浮出一点底色；点击整列都响应。 -->
@@ -54,17 +53,14 @@
         </Style>
     </UserControl.Resources>
 
-    <!-- 布局（v0.41.0 起可拖拽）：整页是「标题 / 主体 / 操作 / 说明」四块，
-         主体里「① 谱面与计算结果」与「② 进度与日志」上下排，中间是 core:PaneSplitter ——
-         拖动即可调大小（蓝线 + ↕ 光标），松手自动记住（Config\layout.json），双击缝隙恢复这一处；
-         全部恢复默认：主页设置 →「界面布局 → 恢复默认布局」。约定见 docs/dev/layout.md。
-         ⚠ 可拖的上下两块是固定像素 / * 组合，所以整页仍在 ScrollViewer 里滚动；
-         结果表 / 日志框都放 * 行，被拖矮时自己内部滚动，不再写死高度。 -->
+    <!-- 布局：整页是一个纵向滚动页。① 结果表按谱面行数自动向下延伸（表格内部不再套滚动条），
+         ② 进度与日志跟在结果表下方；谱面多时由外层 PageScroll 统一上下滚。
+         日志文本框自己保留滚动（只滚日志本身，不挡结果表）。 -->
     <ScrollViewer x:Name="PageScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <Grid Margin="28,22,28,26">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />                                  <!-- 标题 -->
-                <RowDefinition Height="740" MinHeight="460" />                   <!-- 主体（上下可拖） -->
+                <RowDefinition Height="Auto" />                                  <!-- 主体：结果表 + 日志 -->
                 <RowDefinition Height="Auto" />                                  <!-- ③ 操作 -->
                 <RowDefinition Height="Auto" />                                  <!-- 底部说明 -->
             </Grid.RowDefinitions>
@@ -85,14 +81,12 @@
                 </Border>
             </Grid>
 
-            <!-- ===== 主体：① 结果表（上） / ② 进度与日志（下，上下可拖） =====
-                 覆盖关系（v0.42.0 审计）：① ↔ ② 有一条横缝；页面其余「③ 操作」是纯按钮条、
-                 「底部说明」是纯信息条，不算可拖区块（给它们做缝没有意义）。 -->
+            <!-- ===== 主体：① 结果表（上） / ② 进度与日志（下） =====
+                 结果表卡片高度 = 内容自然高度；谱面越多卡片越长，由整页滚动接手。 -->
             <Grid Grid.Row="1" Margin="0,16,0,0">
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="400" MinHeight="310" />   <!-- ① 谱面与结果表（可上下拖） -->
-                    <RowDefinition Height="12" />                    <!-- 分隔条独占一行 -->
-                    <RowDefinition Height="*" MinHeight="270" />     <!-- ② 进度与日志（可上下拖） -->
+                    <RowDefinition Height="Auto" />   <!-- ① 谱面与结果表：随行数延伸 -->
+                    <RowDefinition Height="Auto" />   <!-- ② 进度与日志：跟在后面 -->
                 </Grid.RowDefinitions>
 
                 <!-- ===== ① 谱面与结果表 ===== -->
@@ -101,7 +95,7 @@
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
-                            <RowDefinition Height="*" MinHeight="160" />
+                            <RowDefinition Height="Auto" MinHeight="160" />
                         </Grid.RowDefinitions>
 
                         <Grid Grid.Row="0">
@@ -140,8 +134,7 @@
 
                         <!-- ===== 结果表：表头写在 ListBox 模板里，与数据行同列容器 =====
                              左边距 33 = 行缩进（外边距10+边框1+内边距10+强调条3+内容9），右边距 21 = 行右边距+边框+内边距；
-                             末尾占一列滚动条宽度。列宽必须与数据行一字不差。
-                             ⚠ 高度交给 * 行（被上下拖拽改变），卡片矮了表格自己滚。 -->
+                             列宽必须与数据行一字不差。表格内部不提供滚动条，行数全部摊开、由外层 PageScroll 滚。 -->
                         <ListBox x:Name="ResultList" Grid.Row="2" ItemsSource="{Binding RowsView}" SelectedItem="{Binding SelectedRow}"
                                  Margin="8,10,8,0" core:ScrollChaining.Enabled="True"
                                  ToolTip="一行 = 一张谱面；加载失败的谱面会标红并在状态列写原因">
@@ -153,7 +146,7 @@
                                                 <Grid>
                                                     <Grid.RowDefinitions>
                                                         <RowDefinition Height="Auto" />
-                                                        <RowDefinition Height="*" />
+                                                        <RowDefinition Height="Auto" />
                                                     </Grid.RowDefinitions>
 
                                                     <Grid Grid.Row="0" Margin="33,0,21,6">
@@ -167,7 +160,6 @@
                                                             <ColumnDefinition Width="110" />
                                                             <ColumnDefinition Width="96" />
                                                             <ColumnDefinition Width="150" />
-                                                            <ColumnDefinition Width="{Binding Converter={StaticResource ScrollBarWidth}}" />
                                                         </Grid.ColumnDefinitions>
                                                         <Button Style="{StaticResource SortHeaderButtonStyle}" Tag="Level"
                                                                 Command="{Binding SortByColumnCommand}"
@@ -209,7 +201,8 @@
 
                                                     <ScrollViewer x:Name="ScrollViewer" Grid.Row="1" Focusable="False"
                                                                   HorizontalScrollBarVisibility="Disabled"
-                                                                  VerticalScrollBarVisibility="Auto"
+                                                                  VerticalScrollBarVisibility="Disabled"
+                                                                  CanContentScroll="False"
                                                                   Padding="0" Background="Transparent">
                                                         <ItemsPresenter />
                                                     </ScrollViewer>
@@ -264,18 +257,14 @@
                     </Grid>
                 </Border>
 
-                <!-- 上下分隔条：拖动改「① 结果表」与「② 进度与日志」的高度（双击恢复这一处） -->
-                <core:PaneSplitter Grid.Row="1" Style="{StaticResource PaneSplitterHorizontalStyle}"
-                                   Key="osu-level-calculator.结果表与日志" />
-
                 <!-- ===== ② 进度与日志 ===== -->
-                <Border Grid.Row="2" Style="{StaticResource CardStyle}" ClipToBounds="True">
+                <Border Grid.Row="1" Style="{StaticResource CardStyle}" Margin="0,12,0,0" ClipToBounds="True">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
-                            <RowDefinition Height="*" MinHeight="100" />
+                            <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
@@ -304,11 +293,11 @@
 
                         <TextBlock Grid.Row="2" Text="{Binding StatusText}" Margin="0,10,0,0" TextWrapping="Wrap" FontSize="12" />
 
-                        <!-- 日志框吃掉卡片剩下的高度（被上下拖拽时自己滚）。
+                        <!-- 日志框固定高度、自己滚；不再跟结果表抢页面高度。
                              ⚠ 多行日志要顶对齐 + 上下内边距：LogTextBoxStyle 继承单行输入框的
-                             VerticalContentAlignment=Center，卡片被拖高后日志会浮在正中间。 -->
+                             VerticalContentAlignment=Center，否则日志会浮在正中间。 -->
                         <TextBox Grid.Row="3" Text="{Binding LogText, Mode=OneWay}" IsReadOnly="True"
-                                 Style="{StaticResource LogTextBoxStyle}" Margin="0,10,0,0"
+                                 Style="{StaticResource LogTextBoxStyle}" Margin="0,10,0,0" Height="160"
                                  VerticalContentAlignment="Top" Padding="10,8"
                                  core:ScrollChaining.Enabled="True" />
 

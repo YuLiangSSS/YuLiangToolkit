@@ -73,6 +73,14 @@ public sealed class OsuLevelCalculatorViewModel : ToolViewModelBase
         if (IsFirstRun) Log("首次运行：已生成默认配置（Config\\osu-level-calculator\\config.json）");
 
         if (OsuDemoData.Enabled) SeedDemo();
+
+        // 开发调试：YLT_OSU_LEVEL_OPEN=<文件夹> 直接加载一批真实谱面，供界面截图 / 大列表冒烟使用。
+        var debugFolder = Environment.GetEnvironmentVariable("YLT_OSU_LEVEL_OPEN");
+        if (!string.IsNullOrWhiteSpace(debugFolder) && Directory.Exists(debugFolder))
+        {
+            Log($"调试：自动加载谱面文件夹 {debugFolder}");
+            AddPaths(new[] { debugFolder });
+        }
     }
 
     // ---------- 界面状态 ----------
