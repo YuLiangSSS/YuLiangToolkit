@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using YuLiangToolkit.Tools.OsuMania.Core;
 using YuLiangToolkit.Tools.OsuMania.Core.Difficulty;
+using YuLiangToolkit.Tools.OsuMania.ViewModels;
 
 namespace YuLiangToolkit.FrameworkSelfCheck;
 
@@ -35,6 +36,7 @@ public static class OsuManiaChecks
         CheckTimingAndKeyX(C);
         CheckStarRating(C);
         CheckLevel(C);
+        CheckLevelRowSort(C);
         CheckKeyConverter(C, dir);
         CheckLnTransformer(C, dir);
         CheckBatch(C, dir);
@@ -523,6 +525,68 @@ SliderTickRate:1
 
         var map = new OsuManiaBeatmap { StarRating = 3.0 };
         check("等级：可由谱面星数算等级", Near(LevelCalculator.CalculateLevel(map), 10.512814781216521));
+    }
+
+    // =====================================================================
+    // 5.5 等级计算器表格排序
+    // =====================================================================
+
+    private static void CheckLevelRowSort(CheckFn check)
+    {
+        var a = SortRow("a.osu", level: 11, star: 11.26, od: 8.0, keys: 4,
+            title: "Bravo", difficulty: "Hard", artist: "Zeta", creator: "mapper-2");
+        var b = SortRow("b.osu", level: 2, star: 2.07, od: 6.0, keys: 10,
+            title: "alpha", difficulty: "Insane", artist: "Alpha", creator: "mapper-3");
+        var c = SortRow("c.osu", level: 30, star: 4.22, od: 7.0, keys: 4,
+            title: "Charlie", difficulty: "Easy", artist: "Beta", creator: "mapper-1");
+        var failed = new LevelRowItem(Path.Combine("C:\\synthetic", "d.osu"));
+        failed.Apply(false, "不是 osu!mania 谱面", 0, 0, 0, 0, "", "", "", "");
+        var rows = new[] { a, b, c, failed };
+
+        check("表格排序：Level 正序按真实数值（失败行最后）",
+            SortedNames(rows, LevelRowSorter.LevelColumn, descending: false)
+                .SequenceEqual(new[] { "b.osu", "a.osu", "c.osu", "d.osu" }));
+        check("表格排序：Level 逆序（失败行仍在最后）",
+            SortedNames(rows, LevelRowSorter.LevelColumn, descending: true)
+                .SequenceEqual(new[] { "c.osu", "a.osu", "b.osu", "d.osu" }));
+        check("表格排序：StarRating / Key数按数值而不是文本排序",
+            SortedNames(rows, LevelRowSorter.StarRatingColumn, descending: false)
+                .SequenceEqual(new[] { "b.osu", "c.osu", "a.osu", "d.osu" })
+            && SortedNames(rows, LevelRowSorter.KeyCountColumn, descending: false)
+                .SequenceEqual(new[] { "a.osu", "c.osu", "b.osu", "d.osu" }));
+        check("表格排序：Title 文本列忽略大小写；相同键数按路径稳定兜底",
+            SortedNames(rows, LevelRowSorter.TitleColumn, descending: false)
+                .SequenceEqual(new[] { "b.osu", "a.osu", "c.osu", "d.osu" })
+            && SortedNames(rows, LevelRowSorter.KeyCountColumn, descending: true)
+                .SequenceEqual(new[] { "b.osu", "a.osu", "c.osu", "d.osu" }));
+
+        var first = LevelRowSorter.NextState(null, currentDescending: false, LevelRowSorter.LevelColumn);
+        var second = LevelRowSorter.NextState(first.Column, first.Descending, LevelRowSorter.LevelColumn);
+        var third = LevelRowSorter.NextState(second.Column, second.Descending, LevelRowSorter.LevelColumn);
+        var other = LevelRowSorter.NextState(third.Column, third.Descending, LevelRowSorter.TitleColumn);
+        check("表格排序：同列连点切换正逆序，换列从正序开始",
+            first == (LevelRowSorter.LevelColumn, false)
+            && second == (LevelRowSorter.LevelColumn, true)
+            && third == (LevelRowSorter.LevelColumn, false)
+            && other == (LevelRowSorter.TitleColumn, false));
+        check("表格排序：只接受已知表头，未知列不会误排",
+            LevelRowSorter.IsColumn("Level") && LevelRowSorter.IsColumn("状态")
+            && !LevelRowSorter.IsColumn("BPM"));
+    }
+
+    private static LevelRowItem SortRow(string fileName, double level, double star, double od, int keys,
+        string title, string difficulty, string artist, string creator)
+    {
+        var row = new LevelRowItem(Path.Combine("C:\\synthetic", fileName));
+        row.Apply(true, null, star, level, od, keys, title, difficulty, artist, creator);
+        return row;
+    }
+
+    private static string[] SortedNames(IEnumerable<LevelRowItem> rows, string column, bool descending)
+    {
+        var list = rows.ToList();
+        list.Sort((x, y) => LevelRowSorter.Compare(x, y, column, descending));
+        return list.Select(row => row.FileName).ToArray();
     }
 
     // =====================================================================

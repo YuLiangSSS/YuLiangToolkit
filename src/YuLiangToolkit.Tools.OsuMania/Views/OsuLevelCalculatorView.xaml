@@ -7,6 +7,51 @@
 
     <UserControl.Resources>
         <views:ScrollBarWidthConverter x:Key="ScrollBarWidth" />
+        <views:SortHeaderTextConverter x:Key="SortHeaderText" />
+
+        <!-- 表头按钮：平时像普通表头文字，鼠标移上去才浮出一点底色；点击整列都响应。 -->
+        <Style x:Key="SortHeaderButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="AutomationProperties.Name" Value="{Binding Tag, RelativeSource={RelativeSource Self}}" />
+            <Setter Property="Content">
+                <Setter.Value>
+                    <MultiBinding Converter="{StaticResource SortHeaderText}">
+                        <Binding Path="Tag" RelativeSource="{RelativeSource Self}" />
+                        <Binding Path="DataContext.SortColumn" RelativeSource="{RelativeSource AncestorType=UserControl}" />
+                        <Binding Path="DataContext.SortDescending" RelativeSource="{RelativeSource AncestorType=UserControl}" />
+                    </MultiBinding>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="Padding" Value="2,0" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="3"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="Center"
+                                              TextElement.Foreground="{TemplateBinding Foreground}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource CardHoverBackgroundBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource InputBackgroundBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </UserControl.Resources>
 
     <!-- 布局（v0.41.0 起可拖拽）：整页是「标题 / 主体 / 操作 / 说明」四块，
@@ -97,7 +142,7 @@
                              左边距 33 = 行缩进（外边距10+边框1+内边距10+强调条3+内容9），右边距 21 = 行右边距+边框+内边距；
                              末尾占一列滚动条宽度。列宽必须与数据行一字不差。
                              ⚠ 高度交给 * 行（被上下拖拽改变），卡片矮了表格自己滚。 -->
-                        <ListBox x:Name="ResultList" Grid.Row="2" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}"
+                        <ListBox x:Name="ResultList" Grid.Row="2" ItemsSource="{Binding RowsView}" SelectedItem="{Binding SelectedRow}"
                                  Margin="8,10,8,0" core:ScrollChaining.Enabled="True"
                                  ToolTip="一行 = 一张谱面；加载失败的谱面会标红并在状态列写原因">
                             <ListBox.Style>
@@ -124,15 +169,42 @@
                                                             <ColumnDefinition Width="150" />
                                                             <ColumnDefinition Width="{Binding Converter={StaticResource ScrollBarWidth}}" />
                                                         </Grid.ColumnDefinitions>
-                                                        <TextBlock Text="Level" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
-                                                        <TextBlock Grid.Column="1" Text="StarRating" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
-                                                        <TextBlock Grid.Column="2" Text="OD" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
-                                                        <TextBlock Grid.Column="3" Text="Key数" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
-                                                        <TextBlock Grid.Column="4" Text="Title" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
-                                                        <TextBlock Grid.Column="5" Text="Difficulty" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
-                                                        <TextBlock Grid.Column="6" Text="Artist" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
-                                                        <TextBlock Grid.Column="7" Text="Creator" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
-                                                        <TextBlock Grid.Column="8" Text="状态" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                                        <Button Style="{StaticResource SortHeaderButtonStyle}" Tag="Level"
+                                                                Command="{Binding SortByColumnCommand}"
+                                                                CommandParameter="{Binding Tag, RelativeSource={RelativeSource Self}}"
+                                                                ToolTip="点击按 Level 排序；再点一下切换正序 / 逆序" />
+                                                        <Button Grid.Column="1" Style="{StaticResource SortHeaderButtonStyle}" Tag="StarRating"
+                                                                Command="{Binding SortByColumnCommand}"
+                                                                CommandParameter="{Binding Tag, RelativeSource={RelativeSource Self}}"
+                                                                ToolTip="点击按 StarRating 排序；再点一下切换正序 / 逆序" />
+                                                        <Button Grid.Column="2" Style="{StaticResource SortHeaderButtonStyle}" Tag="OD"
+                                                                Command="{Binding SortByColumnCommand}"
+                                                                CommandParameter="{Binding Tag, RelativeSource={RelativeSource Self}}"
+                                                                ToolTip="点击按 OD 排序；再点一下切换正序 / 逆序" />
+                                                        <Button Grid.Column="3" Style="{StaticResource SortHeaderButtonStyle}" Tag="Key数"
+                                                                Command="{Binding SortByColumnCommand}"
+                                                                CommandParameter="{Binding Tag, RelativeSource={RelativeSource Self}}"
+                                                                ToolTip="点击按键数排序；再点一下切换正序 / 逆序" />
+                                                        <Button Grid.Column="4" Style="{StaticResource SortHeaderButtonStyle}" Tag="Title"
+                                                                Command="{Binding SortByColumnCommand}"
+                                                                CommandParameter="{Binding Tag, RelativeSource={RelativeSource Self}}"
+                                                                ToolTip="点击按标题排序；再点一下切换正序 / 逆序" />
+                                                        <Button Grid.Column="5" Style="{StaticResource SortHeaderButtonStyle}" Tag="Difficulty"
+                                                                Command="{Binding SortByColumnCommand}"
+                                                                CommandParameter="{Binding Tag, RelativeSource={RelativeSource Self}}"
+                                                                ToolTip="点击按难度名排序；再点一下切换正序 / 逆序" />
+                                                        <Button Grid.Column="6" Style="{StaticResource SortHeaderButtonStyle}" Tag="Artist"
+                                                                Command="{Binding SortByColumnCommand}"
+                                                                CommandParameter="{Binding Tag, RelativeSource={RelativeSource Self}}"
+                                                                ToolTip="点击按艺术家排序；再点一下切换正序 / 逆序" />
+                                                        <Button Grid.Column="7" Style="{StaticResource SortHeaderButtonStyle}" Tag="Creator"
+                                                                Command="{Binding SortByColumnCommand}"
+                                                                CommandParameter="{Binding Tag, RelativeSource={RelativeSource Self}}"
+                                                                ToolTip="点击按谱师排序；再点一下切换正序 / 逆序" />
+                                                        <Button Grid.Column="8" Style="{StaticResource SortHeaderButtonStyle}" Tag="状态"
+                                                                Command="{Binding SortByColumnCommand}"
+                                                                CommandParameter="{Binding Tag, RelativeSource={RelativeSource Self}}"
+                                                                ToolTip="点击按状态排序；再点一下切换正序 / 逆序" />
                                                     </Grid>
 
                                                     <ScrollViewer x:Name="ScrollViewer" Grid.Row="1" Focusable="False"

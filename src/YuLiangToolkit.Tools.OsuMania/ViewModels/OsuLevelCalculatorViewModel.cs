@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Windows.Data;
 using System.Windows.Input;
 using Microsoft.Win32;
 using YuLiangToolkit.Core.Mvvm;
@@ -24,12 +25,15 @@ public sealed class OsuLevelCalculatorViewModel : ToolViewModelBase
     private CancellationTokenSource? _calcCts;
     private bool _isHelpVisible;
     private LevelRowItem? _selectedRow;
+    private string? _sortColumn;
+    private bool _sortDescending;
 
     public OsuLevelCalculatorViewModel() : base(OsuLevelCalculatorConfig.ToolId)
     {
         Cfg = LoadConfig<OsuLevelCalculatorConfig>();
 
         Rows = new ObservableCollection<LevelRowItem>();
+        RowsView = (ListCollectionView)CollectionViewSource.GetDefaultView(Rows);
         Rows.CollectionChanged += (_, _) => RefreshRowState();
 
         SelectFilesCommand = new RelayCommand(_ => SelectFiles(), _ => !IsBusy);
@@ -39,6 +43,7 @@ public sealed class OsuLevelCalculatorViewModel : ToolViewModelBase
         OpenFolderCommand = new RelayCommand(_ => OpenFolder());
         ClearLogCommand = new RelayCommand(_ => ClearLog());
         ToggleHelpCommand = new RelayCommand(_ => IsHelpVisible = !IsHelpVisible);
+        SortByColumnCommand = new RelayCommand(p => SortByColumn(p as string));
 
         PropertyChanged += OnSelfPropertyChanged;
 
@@ -74,10 +79,27 @@ public sealed class OsuLevelCalculatorViewModel : ToolViewModelBase
 
     public OsuLevelCalculatorConfig Cfg { get; }
 
-    /// <summary>表格行（不持久化）。</summary>
+    /// <summary>表格行（不持久化；原始顺序 = 拖入 / 选择的顺序）。</summary>
     public ObservableCollection<LevelRowItem> Rows { get; }
 
+    /// <summary>表格实际绑定的视图：点击表头后在这里按当前列排序。</summary>
+    public ListCollectionView RowsView { get; }
+
     public string RowCountText => $"共 {Rows.Count} 个谱面";
+
+    /// <summary>当前排序的列（null = 保持拖入顺序）。</summary>
+    public string? SortColumn
+    {
+        get => _sortColumn;
+        private set => Set(ref _sortColumn, value);
+    }
+
+    /// <summary>当前是否逆序（只对 <see cref="SortColumn"/> 指定的列生效）。</summary>
+    public bool SortDescending
+    {
+        get => _sortDescending;
+        private set => Set(ref _sortDescending, value);
+    }
 
     /// <summary>参数说明面板是否展开。</summary>
     public bool IsHelpVisible
@@ -113,6 +135,34 @@ public sealed class OsuLevelCalculatorViewModel : ToolViewModelBase
     public RelayCommand OpenFolderCommand { get; }
     public RelayCommand ClearLogCommand { get; }
     public RelayCommand ToggleHelpCommand { get; }
+    public RelayCommand SortByColumnCommand { get; }
+
+    // ---------- 表头排序 ----------
+
+    /// <summary>
+    /// 点击表头：第一次按这一列正序排；同一列再点一次切换成正序 / 逆序。
+    /// 换到另一列时重新从正序开始。
+    /// </summary>
+    public void SortByColumn(string? column)
+    {
+        if (!LevelRowSorter.IsColumn(column)) return;
+
+        var next = LevelRowSorter.NextState(SortColumn, SortDescending, column!);
+        SortColumn = next.Column;
+        SortDescending = next.Descending;
+        ApplySort();
+    }
+
+    /// <summary>把当前列 / 方向应用到列表视图（计算期间只调用一次，避免每行都重排）。</summary>
+    private void ApplySort()
+    {
+        if (SortColumn is null) return;
+
+        using (RowsView.DeferRefresh())
+        {
+            RowsView.CustomSort = new LevelRowComparer(SortColumn, SortDescending);
+        }
+    }
 
     // ---------- 添加文件 ----------
 
@@ -159,6 +209,7 @@ public sealed class OsuLevelCalculatorViewModel : ToolViewModelBase
             return;
         }
 
+        ApplySort(); // 已有排序时，新加入的行先按「暂无值」排在最后，算完后再归位
         Cfg.LastFolder = added[0].Folder;
         StatusText = $"已添加 {added.Count} 个文件，开始计算…" + (duplicate > 0 ? $"（去重 {duplicate} 个）" : "");
         Log($"添加 {added.Count} 个 .osu 文件" + (duplicate > 0 ? $"（去重 {duplicate} 个）" : ""));
@@ -243,6 +294,7 @@ public sealed class OsuLevelCalculatorViewModel : ToolViewModelBase
                 Apply(rows[i], results[i]);
             }
 
+            ApplySort();
             int failed = rows.Count(r => r.IsFailed);
             int ok = rows.Count - failed;
 
@@ -386,6 +438,7 @@ public sealed class OsuLevelCalculatorViewModel : ToolViewModelBase
             Apply(row, LoadOne(row.FilePath));
         }
 
+        ApplySort();
         foreach (var row in rows)
         {
             Log(row.IsFailed

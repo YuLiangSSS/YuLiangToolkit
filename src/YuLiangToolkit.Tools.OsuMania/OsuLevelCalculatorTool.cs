@@ -19,7 +19,7 @@ public class OsuLevelCalculatorTool : ITool
 
     public string Name => "osu! 等级计算器";
 
-    public string Description => "拖入 .osu 批量计算 mania 星数（Star Rating）与等级（Level），可看 OD / 键数 / 谱师等谱面信息";
+    public string Description => "拖入 .osu 批量计算 mania 星数（Star Rating）与等级（Level），表格可按任意列正 / 逆序排序，也能看 OD / 键数 / 谱师等谱面信息";
 
     public string EmojiIcon => "⭐";
 
@@ -30,7 +30,7 @@ public class OsuLevelCalculatorTool : ITool
 
     public IReadOnlyList<string> Tags => new[]
     {
-        "osu", "osu!", "mania", "音游", "谱面", "beatmap", "星数", "star", "rating", "等级", "level", "难度",
+        "osu", "osu!", "mania", "音游", "谱面", "beatmap", "星数", "star", "rating", "等级", "level", "难度", "排序",
     };
 
     public int Order => 53;

@@ -6,7 +6,8 @@ namespace YuLiangToolkit.Tools.OsuMania.ViewModels;
 /// <summary>
 /// 「osu! 等级计算器」表格里的一行：Level / Star Rating / OD / 键数 / 标题 / 难度名 / 艺术家 / 谱师 + 状态。
 ///
-/// <para>只存展示文本；数值由 ViewModel 在后台**串行** <c>OsuBeatmapFile.TryLoad</c> 后填进来
+/// <para>展示文本供界面绑定；同时保留一份数值（<see cref="LevelValue"/> 等）给点表头排序用，
+/// 保证 10 不会排在 2 前面。数值由 ViewModel 在后台**串行** <c>OsuBeatmapFile.TryLoad</c> 后填进来
 /// （OsuParsers 解码器是 static 状态、非线程安全，不能并发读）。</para>
 /// </summary>
 public sealed class LevelRowItem : ObservableObject
@@ -38,6 +39,18 @@ public sealed class LevelRowItem : ObservableObject
 
     /// <summary>所在文件夹（「打开文件夹」用）。</summary>
     public string Folder { get; }
+
+    /// <summary>等级的真实数值（只给排序用；加载失败 / 算不出等级时为 NaN）。</summary>
+    public double LevelValue { get; private set; } = double.NaN;
+
+    /// <summary>星数的真实数值（只给排序用；加载失败时为 NaN）。</summary>
+    public double StarRatingValue { get; private set; } = double.NaN;
+
+    /// <summary>OD 的真实数值（只给排序用；加载失败时为 NaN）。</summary>
+    public double OdValue { get; private set; } = double.NaN;
+
+    /// <summary>键数的真实数值（只给排序用；加载失败时为 0）。</summary>
+    public int KeyCountValue { get; private set; }
 
     /// <summary>等级（拟合公式换算；无法换算时显示 "-"）。</summary>
     public string LevelText
@@ -139,6 +152,10 @@ public sealed class LevelRowItem : ObservableObject
             Difficulty = "";
             Artist = "";
             Creator = "";
+            LevelValue = double.NaN;
+            StarRatingValue = double.NaN;
+            OdValue = double.NaN;
+            KeyCountValue = 0;
             OnPropertyChanged(nameof(Tooltip));
             return;
         }
@@ -146,6 +163,10 @@ public sealed class LevelRowItem : ObservableObject
         IsFailed = false;
         Error = null;
         StatusText = "✔ 已计算";
+        LevelValue = level;
+        StarRatingValue = starRating;
+        OdValue = overallDifficulty;
+        KeyCountValue = keyCount;
         StarRatingText = starRating.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
         LevelText = LevelCalculator.FormatLevel(level);
         OdText = overallDifficulty.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
@@ -171,6 +192,10 @@ public sealed class LevelRowItem : ObservableObject
         Difficulty = "";
         Artist = "";
         Creator = "";
+        LevelValue = double.NaN;
+        StarRatingValue = double.NaN;
+        OdValue = double.NaN;
+        KeyCountValue = 0;
         OnPropertyChanged(nameof(Tooltip));
     }
 }
