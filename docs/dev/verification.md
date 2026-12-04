@@ -44,7 +44,7 @@
 ```powershell
 .\scripts\check.ps1              # 日常唯一需要的命令：自动选组 + build + 定向自检
 .\scripts\check.ps1 -DryRun      # 只看这次会跑什么，不动手（改前规划 / 解释给用户）
-.\scripts\check.ps1 -List        # 看 66 个组 + 完整「路径 → 组」映射表
+.\scripts\check.ps1 -List        # 看 70 个组 + 完整「路径 → 组」映射表
 .\scripts\check.ps1 -SelfTest    # 单独校验映射/接线/工程/文档是否漂移（退出码 2 = 漂移）
 .\scripts\check.ps1 -Files a.cs,b.md   # 假装这些文件改了（提交后复查 / 指定影响面）
 .\scripts\check.ps1 -Groups theme      # 强制指定组（少数场景；优先让脚本自动选）
@@ -112,7 +112,7 @@ Remove-Item Env:YLT_SHOT_TOOL, Env:YLT_SHOT
 | `src/YuLiangToolkit.Tools.MediaPlayer/**` | `media-player` | L2 |
 | `src/YuLiangToolkit.Tools.OsuMania/**` | `osu-mania`（含星数）+ `osu-mania-editor`（同一个工程里还有谱面编辑器） | L3 |
 | `src/YuLiangToolkit.Tools.BoardGames/**` | `board-games` + `board-net` + `board-room` + `board-new-games` + `ai-games` + `go` + `ludo` + `checkers` + `checkers-net` | L3 |
-| `src/YuLiangToolkit.Tools.Games/**`（AI） | `tetris` + `ai-games` + `snake` | L3 |
+| `src/YuLiangToolkit.Tools.Games/**`（AI） | `tetris` + `game-2048` + `ai-games` + `snake` | L3 |
 | `src/YuLiangToolkit.Tools.PictureViewer/**` | `picture-viewer` | L2 |
 | `src/YuLiangToolkit.Tools.PdfReader/**` | `pdf-reader` | L2 |
 | `src/YuLiangToolkit.Tools.Kps/**` | `kps` | L2 |
@@ -146,7 +146,10 @@ Remove-Item Env:YLT_SHOT_TOOL, Env:YLT_SHOT
 | `src/YuLiangToolkit.Tools.AppManager/**` | `app-manager` | L2 |
 | `src/YuLiangToolkit.Tools.AppDataCleaner/**` | `appdata-cleaner`（扫描 / 规则 / AI 分析 / 回收站删除） | L2 |
 | `src/YuLiangToolkit.Tools.DiskAnalyzer/**` | `disk-analyzer`（扫描引擎 / 重复文件 / 文件操作 / CSV 导出） | L2 |
-| `src/YuLiangToolkit.Tools.Games/**` | `tetris`（「游戏」类别：俄罗斯方块） | L2 |
+| `src/YuLiangToolkit.Tools.Games/Game2048/**` | `game-2048`（「游戏」类别：2048） | L2 |
+| `src/YuLiangToolkit.Tools.Games/Tetris/**` | `tetris` + `ai-games`（「游戏」类别：俄罗斯方块） | L3 |
+| `src/YuLiangToolkit.Tools.Games/Snake/**` | `snake`（「游戏」类别：贪吃蛇） | L2 |
+| `src/YuLiangToolkit.Tools.Games/**`（共享文件） | `tetris` + `snake` + `game-2048` + `ai-games` | L3 |
 | `src/YuLiangToolkit.Tools.Vsrg/**` | `vsrg`（「游戏」类别：VSRG 音游 —— osu!mania 解析 / .osz 导入 / 判定引擎） | L2 |
 | `src/YuLiangToolkit.Tools.MemeBoard/**` | `meme-board` | L2 |
 | `src/YuLiangToolkit.Tools.WorldClock/**` | `world-clock`（时区换算在工具工程里，不改 Core） | L2 |
@@ -182,6 +185,7 @@ Remove-Item Env:YLT_SHOT_TOOL, Env:YLT_SHOT
 | `tests/.../DiskAnalyzerChecks.cs` | `disk-analyzer`（临时目录真实扫描聚合 / 类型统计 / 临时与最旧文件 / 重复文件三级漏斗 / 饼图与树图纯布局 / CSV 导出与 BOM / 删除保护） | L3 |
 | `tests/.../AiCoreChecks.cs` | `ai-core`（全局 AI 配置 / 工具开关 / OpenAI 兼容请求体与响应解析 / DPAPI / 联网搜索解析 / Provider 扩展点） | L3 |
 | `tests/.../TetrisChecks.cs` | `tetris`（7 种方块 × 4 朝向 / SRS 墙踢 / 碰撞边界 / 7-bag / 消行计分升级 / 暂存 / 幽灵 / 配置） | L3 |
+| `tests/.../Game2048Checks.cs` | `game-2048`（四方向移动 / 单步与连锁合并 / 计分 / 六种道具 / 回退 / 配置） | L3 |
 | `tests/.../VsrgChecks.cs` | `vsrg`（.osu 只读解析 / .osz 导入与路径穿越 / Mapset 扫描 / 判定档与准确率 / 面条头尾判定 / 键位 / 配置） | L3 |
 | `tests/.../BoardGamesNewGameChecks.cs` | `board-new-games`（斗地主牌型 / 比大小 / 发牌 / 叫牌 / 结算 / 快照；军棋布阵 / 走法 / 裁判 / 暗棋 / 胜负） | L3 |
 | `tests/.../AiAndFourJunqiChecks.cs` | `ai-games`（五子棋 / 象棋 / 斗地主 / 军棋 / 俄罗斯方块 AI + 四档难度 + 四国军棋规则） | L3 |
@@ -264,7 +268,7 @@ Remove-Item Env:YLT_SHOT_TOOL, Env:YLT_SHOT
 - 跨组共享文件映射是否符合期望（`MiniPlayerPanel`→`shell`+`media-player`、`ShellConfig`→`shell`+`theme`、
   `ShellCategories`→`shell`+`board-games`、`App.xaml`→`theme`+`shell` 等）；
 - 每个 `Tools.*` 工程是否同时被主 csproj、`YuLiangToolkit.sln`、自检 csproj（Sample 白名单）引用；
-- 无组项目是否仍显式标为 build-only；`docs/dev/verification.md` 是否提到全部 66 个组 id。
+- 无组项目是否仍显式标为 build-only；`docs/dev/verification.md` 是否提到全部 70 个组 id。
 
 新增功能 / 组的步骤：
 
