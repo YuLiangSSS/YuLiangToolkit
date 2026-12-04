@@ -21,7 +21,7 @@ public class PictureViewerTool : ITool, IToolCacheSource
 
     public string Name => "图片连续阅读器";
 
-    public string Description => "把文件夹里的图片拼成一条长带连续滚动：条漫上下滚，漫画可切成从左到右 / 从右到左；支持滚轮、拖拽与中键锚点";
+    public string Description => "把文件夹里的图片拼成一条长带连续滚动：条漫上下滚，漫画可切成从左到右 / 从右到左；支持循环浏览、滚轮、拖拽与中键锚点";
 
     public string EmojiIcon => "🖼️";
 
@@ -32,7 +32,7 @@ public class PictureViewerTool : ITool, IToolCacheSource
     public IReadOnlyList<string> Tags => new[]
     {
         "图片", "看图", "图片查看器", "漫画", "条漫", "长图", "滚动", "连续", "画廊", "阅读器",
-        "左右滚动", "上下滚动", "日式漫画", "右到左", "中式漫画", "左到右", "拖拽", "中键", "锚点",
+        "左右滚动", "上下滚动", "日式漫画", "右到左", "中式漫画", "左到右", "拖拽", "中键", "锚点", "循环",
     };
 
     public int Order => 16;

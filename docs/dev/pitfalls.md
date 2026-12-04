@@ -286,7 +286,17 @@
 
 ### 图片连续阅读器
 - ⚠ 阅读偏移自己记（`_readingOffset`），别每帧反读 `ScrollViewer`：`ScrollToXxx` 排队到布局阶段才生效。
+- 循环浏览（`LoopEnabled`，默认开）：连续模式靠**两份长带拷贝**实现无缝接圈 —— `_cycleLength` 是一份（含末尾页间距）的长度，
+  `_readingOffset` 只在 `[0, _cycleLength)` 里绕圈；普通方向物理偏移 = 阅读偏移（`extent` 是两份，所以末尾 `u≈cycle` 也不会撞 ScrollViewer 上限），
+  日式仍走 `PhysicalHorizontalOffset`。
+  比例 / 进度条用 `GetReadingMaximum()`（一份长带的 `cycle - 页间距 - 视口`），别拿 `ScrollableHeight`（那是两份的总长）。
+  跨接缝时 `SetReadingOffset` 要把已解码的位图借给另一份同页槽位（`MirrorLoadedLoopBitmaps`），否则绕回开头会闪空白；
+  拖动惯性采样要用展开后的影子偏移（`GetInertiaOffsets` / `WrappedDelta`），不然从末尾跳 0 会算出巨大的假速度。
+  内容不足一屏时第二份 `Visibility=Collapsed`，并且最后一张可见的图不能留尾间距，否则会凭空多出一段可滚空白。
+  翻页 / 单页的循环在 `PicturePaging.CanGo* / StepPage / VisiblePages` 的 `loop` 参数里（双页最后一张另一侧显示第一张）。
 - 横向右→左：图片物理倒序、阅读偏移 = `ScrollableWidth − HorizontalOffset`（与物理偏移互为反数）；别用 `FlowDirection`。
+  `slot.Start` 是**阅读方向**上的累计起点（右→左也一样），`CurrentContinuousImageIndex` / `ScrollToPage` 直接用它，别再用
+  `ReadingOffsetForPage(reverse: …)` 反算页面起点（那个函数的 `pageStart` 是物理左端距离，语义不同）。
 - 缩放后两轴都可能能滚：图片宽高必须都显式给，否则另一轴拖不动。
 - 滚轮惯性（`WheelInertiaEnabled`，和拖动惯性 `InertiaEnabled` 是**两个独立设置**）：滚轮处理里用
   「这一格**实际**走过的偏移差」判断方向（反向阅读 / Shift 横滚不会滑反），再用

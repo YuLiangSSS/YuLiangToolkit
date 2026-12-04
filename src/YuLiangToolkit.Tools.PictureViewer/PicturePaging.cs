@@ -30,24 +30,38 @@ public static class PicturePaging
     public static int NormalizePageIndex(int pageIndex, int pageCount)
         => pageCount <= 0 ? 0 : Math.Clamp(pageIndex, 0, pageCount - 1);
 
-    /// <summary>还能不能往前翻（上一张）。</summary>
-    public static bool CanGoPrevious(int pageIndex, int pageCount)
-        => pageCount > 0 && NormalizePageIndex(pageIndex, pageCount) > 0;
+    /// <summary>还能不能往前翻（上一张）；<paramref name="loop"/> = true 时首尾相接，永远能翻（单张图除外）。</summary>
+    public static bool CanGoPrevious(int pageIndex, int pageCount, bool loop = false)
+        => pageCount > 1 && (loop || NormalizePageIndex(pageIndex, pageCount) > 0);
 
-    /// <summary>还能不能往后翻（下一张）。</summary>
-    public static bool CanGoNext(int pageIndex, int pageCount)
-        => pageCount > 0 && NormalizePageIndex(pageIndex, pageCount) < pageCount - 1;
+    /// <summary>还能不能往后翻（下一张）；<paramref name="loop"/> = true 时首尾相接，永远能翻（单张图除外）。</summary>
+    public static bool CanGoNext(int pageIndex, int pageCount, bool loop = false)
+        => pageCount > 1 && (loop || NormalizePageIndex(pageIndex, pageCount) < pageCount - 1);
 
-    /// <summary>按阅读方向前进一步 / 后退一步（<paramref name="forward"/> = 往后读）。</summary>
-    public static int StepPage(int pageIndex, int pageCount, bool forward)
-        => NormalizePageIndex(NormalizePageIndex(pageIndex, pageCount) + (forward ? 1 : -1), pageCount);
+    /// <summary>
+    /// 按阅读方向前进一步 / 后退一步（<paramref name="forward"/> = 往后读）。
+    /// <paramref name="loop"/> = true 时从最后一张前进回到第一张、从第一张后退回到最后一张。
+    /// </summary>
+    public static int StepPage(int pageIndex, int pageCount, bool forward, bool loop = false)
+    {
+        if (pageCount <= 0) return 0;
+
+        var current = NormalizePageIndex(pageIndex, pageCount);
+        if (!loop) return NormalizePageIndex(current + (forward ? 1 : -1), pageCount);
+
+        var next = current + (forward ? 1 : -1);
+        if (next < 0) next += pageCount;
+        if (next >= pageCount) next -= pageCount;
+        return next;
+    }
 
     /// <summary>
     /// 当前画面显示哪两页（单页模式只返回左页、右页为 null）。
     /// 日式双页左右槽互换：右槽是当前页，左槽是下一张。
+    /// <paramref name="loop"/> = true 时最后一页的下一张是第一页（双页时另一侧就显示第一页）。
     /// </summary>
     public static (int? Left, int? Right) VisiblePages(
-        PictureScrollMode mode, int pageIndex, int pageCount)
+        PictureScrollMode mode, int pageIndex, int pageCount, bool loop = false)
     {
         if (pageCount <= 0) return (null, null);
 
@@ -57,7 +71,9 @@ public static class PicturePaging
         if (!PictureScrollModes.IsSpread(normalizedMode))
             return (current, null);
 
-        var next = current + 1 < pageCount ? current + 1 : (int?)null;
+        var next = current + 1 < pageCount
+            ? current + 1
+            : (loop && pageCount > 1 ? 0 : (int?)null);
         return PictureScrollModes.IsReverse(normalizedMode) ? (next, current) : (current, next);
     }
 
@@ -72,14 +88,15 @@ public static class PicturePaging
         double zoomScale,
         int pageCount,
         int pageIndex,
-        double pageGap = 0)
+        double pageGap = 0,
+        bool loop = false)
     {
         var width = viewportWidth > 0 && !double.IsNaN(viewportWidth) ? viewportWidth : 0;
         var height = viewportHeight > 0 && !double.IsNaN(viewportHeight) ? viewportHeight : 0;
         var scale = zoomScale > 0 && !double.IsNaN(zoomScale) ? zoomScale : 1.0;
         var gap = pageGap >= 0 && !double.IsNaN(pageGap) && !double.IsInfinity(pageGap) ? pageGap : 0;
 
-        var (left, right) = VisiblePages(mode, pageIndex, pageCount);
+        var (left, right) = VisiblePages(mode, pageIndex, pageCount, loop);
 
         if (PictureScrollModes.IsSpread(PictureScrollModes.Normalize(mode)))
         {

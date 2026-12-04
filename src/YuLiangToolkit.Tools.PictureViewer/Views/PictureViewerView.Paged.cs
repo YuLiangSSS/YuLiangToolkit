@@ -56,7 +56,7 @@ public partial class PictureViewerView
         {
             var wasContinuous = !_pagedActive;
             var readingRatio = wasContinuous
-                ? (_restoreReadingRatioOnLoad ?? GetReadingRatioForMode(_builtMode))
+                ? (_restoreReadingRatioOnLoad ?? GetReadingRatioForBuiltMode())
                 : (double?)null;
 
             if (wasContinuous)
@@ -154,7 +154,7 @@ public partial class PictureViewerView
         _pageIndex = PicturePaging.NormalizePageIndex(_pageIndex, vm.Pages.Count);
         var layout = PicturePaging.ComputeLayout(
             Mode, viewportWidth, viewportHeight, vm.Cfg.ZoomScale, vm.Pages.Count, _pageIndex,
-            vm.Cfg.PageGapEffective);
+            vm.Cfg.PageGapEffective, vm.Cfg.LoopEnabled);
 
         _pagedContentWidth = layout.ContentWidth;
         _pagedContentHeight = layout.ContentHeight;
@@ -377,9 +377,10 @@ public partial class PictureViewerView
 
         var count = vm.Pages.Count;
         var current = PicturePaging.NormalizePageIndex(_pageIndex, count);
-        if (forward ? !PicturePaging.CanGoNext(current, count) : !PicturePaging.CanGoPrevious(current, count)) return;
+        var loop = vm.Cfg.LoopEnabled;
+        if (forward ? !PicturePaging.CanGoNext(current, count, loop) : !PicturePaging.CanGoPrevious(current, count, loop)) return;
 
-        var target = PicturePaging.StepPage(current, count, forward);
+        var target = PicturePaging.StepPage(current, count, forward, loop);
         var canAnimate = vm.Cfg.PageTurnAnimation
                          && count > 1
                          && Math.Abs(vm.Cfg.ZoomScale - 1.0) < 0.001
@@ -412,8 +413,8 @@ public partial class PictureViewerView
             var negative = forward != reverse;
             var shift = negative ? -slotWidth : slotWidth;
 
-            var layoutOld = PicturePaging.ComputeLayout(Mode, viewportWidth, viewportHeight, 1.0, count, current);
-            var layoutNew = PicturePaging.ComputeLayout(Mode, viewportWidth, viewportHeight, 1.0, count, target);
+            var layoutOld = PicturePaging.ComputeLayout(Mode, viewportWidth, viewportHeight, 1.0, count, current, loop: vm.Cfg.LoopEnabled);
+            var layoutNew = PicturePaging.ComputeLayout(Mode, viewportWidth, viewportHeight, 1.0, count, target, loop: vm.Cfg.LoopEnabled);
             var oldPages = layoutOld.Slots
                 .Where(s => s.PageIndex is not null)
                 .Select(s => s.PageIndex!.Value)
@@ -500,17 +501,27 @@ public partial class PictureViewerView
         if (Vm is not { } vm) return;
 
         var count = vm.Pages.Count;
-        var (left, right) = PicturePaging.VisiblePages(Mode, _pageIndex, count);
+        var loop = vm.Cfg.LoopEnabled;
+        var (left, right) = PicturePaging.VisiblePages(Mode, _pageIndex, count, loop);
         if (count == 0)
         {
             PageIndicatorText.Text = "";
         }
         else if (PictureScrollModes.IsSpread(Mode) && left is { } leftPage && right is { } rightPage)
         {
-            // 日式双页是「右页在前、左页在后」，页码按阅读顺序从小到大显示更好认
-            var low = Math.Min(leftPage, rightPage) + 1;
-            var high = Math.Max(leftPage, rightPage) + 1;
-            PageIndicatorText.Text = $"第 {low}–{high} 张 / 共 {count} 张";
+            // 循环时最后一页的另一侧是第一张：按「第 N 张 + 第 1 张」显示，别写成 1–N 的区间。
+            if (Math.Abs(leftPage - rightPage) == count - 1 && count > 1)
+            {
+                var last = Math.Max(leftPage, rightPage) + 1;
+                PageIndicatorText.Text = $"第 {last} 张 + 第 1 张 / 共 {count} 张";
+            }
+            else
+            {
+                // 日式双页是「右页在前、左页在后」，页码按阅读顺序从小到大显示更好认
+                var low = Math.Min(leftPage, rightPage) + 1;
+                var high = Math.Max(leftPage, rightPage) + 1;
+                PageIndicatorText.Text = $"第 {low}–{high} 张 / 共 {count} 张";
+            }
         }
         else
         {
@@ -519,8 +530,8 @@ public partial class PictureViewerView
         }
 
         var (leftIsPrevious, rightIsPrevious) = PicturePaging.ButtonDirections(Mode);
-        var canPrevious = PicturePaging.CanGoPrevious(_pageIndex, count);
-        var canNext = PicturePaging.CanGoNext(_pageIndex, count);
+        var canPrevious = PicturePaging.CanGoPrevious(_pageIndex, count, loop);
+        var canNext = PicturePaging.CanGoNext(_pageIndex, count, loop);
 
         PrevPageButton.IsEnabled = leftIsPrevious ? canPrevious : canNext;
         NextPageButton.IsEnabled = rightIsPrevious ? canPrevious : canNext;

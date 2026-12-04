@@ -63,6 +63,12 @@ public sealed class PictureViewerConfig : ToolConfig
     /// <summary>翻页 / 单页切换图片时要不要滑动动画（默认开；关掉就是直接换）。</summary>
     public bool PageTurnAnimation { get; set; } = true;
 
+    /// <summary>
+    /// 循环浏览（默认开）：连续滚动到最后一张后，下面接着第一张，可以一直往下滚（横向 / 反向同理）；
+    /// 翻页 / 单页到最后一张再往前翻会回到第一张，第一张往回翻会到最后一页；双页时最后一页的另一侧显示第一张。
+    /// </summary>
+    public bool LoopEnabled { get; set; } = true;
+
     /// <summary>是否显示图片边框（用于隔开相邻两张图）。默认开。</summary>
     public bool BorderEnabled { get; set; } = true;
 
@@ -210,6 +216,7 @@ public sealed class PictureViewerConfig : ToolConfig
         InertiaAccelerate = true;
         PagedWheel = PictureWheelAction.TurnPage;
         PageTurnAnimation = true;
+        LoopEnabled = true;
 
         BorderEnabled = true;
         BorderInnerSize = PictureBorderStyle.DefaultInnerSize;

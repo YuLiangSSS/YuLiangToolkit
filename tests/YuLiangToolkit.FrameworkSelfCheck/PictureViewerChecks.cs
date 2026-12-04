@@ -90,6 +90,19 @@ internal static class PictureViewerChecks
             PicturePaging.VisiblePages(PictureScrollMode.SpreadLeftToRight, 4, 5) == (4, null)
             && PicturePaging.VisiblePages(PictureScrollMode.SpreadRightToLeft, 4, 5) == (null, 4));
 
+        // 循环浏览：最后一页的下一张是第一页（双页时另一侧显示第一张），第一页往回也是最后一页
+        Check("[图片] 循环翻页：最后一页的下一张是第一页、第一页的上一张是最后一页",
+            PicturePaging.StepPage(4, 5, forward: true, loop: true) == 0
+            && PicturePaging.StepPage(0, 5, forward: false, loop: true) == 4
+            && PicturePaging.CanGoNext(4, 5, loop: true)
+            && PicturePaging.CanGoPrevious(0, 5, loop: true));
+        Check("[图片] 循环双页：最后一页的另一侧显示第一张（左右两种方向）",
+            PicturePaging.VisiblePages(PictureScrollMode.SpreadLeftToRight, 4, 5, loop: true) == (4, 0)
+            && PicturePaging.VisiblePages(PictureScrollMode.SpreadRightToLeft, 4, 5, loop: true) == (0, 4)
+            && PicturePaging.VisiblePages(PictureScrollMode.SpreadLeftToRight, 4, 5, loop: false) == (4, null));
+        Check("[图片] 循环单页：单张只有当前页，不把第一张塞到右槽",
+            PicturePaging.VisiblePages(PictureScrollMode.SinglePage, 4, 5, loop: true) == (4, null));
+
         Check("[图片] 翻页步进：前进 +1、后退 -1，两端夹住",
             PicturePaging.StepPage(0, 5, forward: true) == 1
             && PicturePaging.StepPage(4, 5, forward: true) == 4
@@ -193,6 +206,7 @@ internal static class PictureViewerChecks
             AutoUnloadOffscreen = false,
             PagedWheel = PictureWheelAction.Zoom,
             PageTurnAnimation = false,
+            LoopEnabled = false,
             BorderEnabled = false,
             BorderInnerSize = 9,
             BorderFillSize = 40,
@@ -212,9 +226,14 @@ internal static class PictureViewerChecks
             && resetConfig.InertiaEnabled && resetConfig.InertiaAccelerate && resetConfig.AutoUnloadOffscreen
             && resetConfig.PagedWheelEffective == PictureWheelAction.TurnPage
             && resetConfig.PageTurnAnimation
+            && resetConfig.LoopEnabled
             && resetConfig.BorderStyle == PictureBorderStyle.Default
             && resetConfig.SingleInstanceEnabled
             && resetConfig.LastFolder == "");
+
+        Check("[图片] 循环浏览默认开启（老配置缺字段也按开启处理）",
+            new PictureViewerConfig().LoopEnabled
+            && new PictureViewerConfig().ToJson().Contains("\"loopEnabled\": true", StringComparison.Ordinal));
 
 
         // ---------------------------------------------------------------- 2. 偏移：夹取 / 滚轮 / 拖拽
@@ -233,6 +252,13 @@ internal static class PictureViewerChecks
         Check("[图片] 滚轮在两头会被夹住（不会滚出内容）",
             PictureScrollMath.WheelOffset(0, 120, 120, 1000) == 0
             && PictureScrollMath.WheelOffset(1000, -120, 120, 1000) == 1000);
+        // 循环浏览：滚到末尾继续往前会绕回开头，反向同理；周期是一整份长带的长度
+        Check("[图片] 循环滚轮：越过末尾绕回开头、第一张往回滚绕到末尾",
+            PictureScrollMath.WheelOffsetWrapped(980, -120, 120, 1000) == 100
+            && PictureScrollMath.WheelOffsetWrapped(20, 120, 120, 1000) == 900
+            && PictureScrollMath.WrapOffset(-50, 1000) == 950
+            && PictureScrollMath.WrapOffset(2050, 1000) == 50
+            && PictureScrollMath.WrapOffset(5, 0) == 0);
         Check("[图片] 高速滚轮一格（Delta 240）走两格",
             PictureScrollMath.WheelOffset(0, -240, 120, 1000) == 240);
         Check("[图片] 一格步长超过 600 会被夹到 600、低于 20 夹到 20",
@@ -756,6 +782,7 @@ internal static class PictureViewerChecks
             && vm.BorderFillColorEditor.Hex == PictureBorderStyle.DefaultFillColor
             && vm.BorderOuterColorEditor.Hex == PictureBorderStyle.DefaultOuterColor
             && vm.SingleInstanceEnabled
+            && vm.LoopNavigation
             && vm.Cfg.LastFolder == ""
             && vm.StatusText.Contains("恢复默认"),
             $"{vm.StatusText} / {vm.BorderInnerColorEditor.Hex}");
@@ -825,6 +852,17 @@ internal static class PictureViewerChecks
             vm.PageGapText);
         vm.PageGapPixels = -5;
         Check("[图片] 页面间距滑块：低于 0 夹到 0", vm.PageGapPixels == 0 && vm.PageGapText == "0 px", vm.PageGapText);
+
+        Check("[图片] 循环浏览：VM 默认开、提示文案说明正反都能循环",
+            vm.LoopNavigation && vm.LoopHint.Contains("开启"));
+        var loopModeChanged = 0;
+        vm.ModeChanged += (_, _) => loopModeChanged++;
+        vm.LoopNavigation = false;
+        Check("[图片] 关掉循环浏览：写回配置并通知界面重建（不循环）",
+            !vm.LoopNavigation && !vm.Cfg.LoopEnabled && loopModeChanged == 1 && vm.LoopHint.Contains("关闭"));
+        vm.LoopNavigation = true;
+        Check("[图片] 再打开循环浏览：写回配置并再次通知界面重建",
+            vm.LoopNavigation && vm.Cfg.LoopEnabled && loopModeChanged == 2);
 
         var gapLayout = PicturePaging.ComputeLayout(PictureScrollMode.SpreadLeftToRight, 1000, 800, 1.0, 10, 0, pageGap: 40);
         Check("[图片] 双页排版支持页间距：内容宽不变、两页各 480、中间空 40",

@@ -38,6 +38,10 @@ public partial class PictureViewerView : UserControl
     private sealed class PageSlot
     {
         public PicturePage Page = null!;
+        /// <summary>逻辑页号（0 ~ 总张数-1）。循环浏览时会存在多份拷贝，靠它把拷贝认回同一张图。</summary>
+        public int PageIndex;
+        /// <summary>第几份拷贝：0 = 主份，1 = 循环接在后面的那份。</summary>
+        public int CopyIndex;
         /// <summary>展示用的外层控件：有边框时是「外边框 → 填充 → 内边框 → Image」的嵌套 Border，没边框时直接是 Image。</summary>
         public FrameworkElement Container = null!;
         public Image ImageControl = null!;
@@ -89,6 +93,18 @@ public partial class PictureViewerView : UserControl
     // WPF 的 ScrollToXxx 是**排队到布局阶段**才真正生效的，连着滚轮 / 锚点每帧滚时反读会拿到旧值、
     // 把每一下的位移都丢掉（踩过）。这里自己记，只在我们 Set 时改；ScrollViewer 只负责照着显示。
     private double _readingOffset;
+
+    /// <summary>当前长带是不是「两份拷贝 + 首尾相接」的循环布局（配置开着且内容确实滚得动）。</summary>
+    private bool _loopActive;
+
+    /// <summary>一份长带（含页间距）的长度：循环时阅读偏移以它为周期，滚到末尾绕回 0。</summary>
+    private double _cycleLength;
+
+    /// <summary>拖动惯性采样用的「展开后」主轴偏移：跨过循环接缝时不会因从末尾跳回 0 产生假速度。</summary>
+    private double _inertiaMainShadow;
+
+    /// <summary>惯性阴影值是否已经和当前布局对齐（换文件夹 / 缩放后要重新取）。</summary>
+    private bool _inertiaShadowValid;
 
     /// <summary>跨轴偏移：纵向模式是水平偏移（缩放后可左右拖），横向模式是垂直偏移。同样由我们自己记。</summary>
     private double _crossOffset;
@@ -251,10 +267,12 @@ public partial class PictureViewerView : UserControl
     {
         if (index < 0 || index >= _slots.Count || _slots.Count == 0) return;
 
-        var totalLength = _slots[^1].Start + _slots[^1].MainLength;
+        var pageCount = Vm?.Pages.Count ?? 0;
+        if (pageCount > 0) index = Math.Min(index, pageCount - 1);   // 循环布局里有拷贝，只认主份的页号
+
         var slot = _slots[index];
-        var reading = PictureScrollMath.ReadingOffsetForPage(
-            PictureScrollModes.IsReverse(Mode), totalLength, slot.Start, slot.MainLength);
+        // slot.Start 就是「阅读方向上的起点」（日式右→左也照样从 0 累加），两个方向通用。
+        var reading = slot.Start;
 
         SetReadingOffset(reading);
         UpdateReadingProgress();
@@ -459,7 +477,10 @@ public partial class PictureViewerView : UserControl
         {
             // ⚠ 比例必须用「上一次真正建成的方向」来算：ModeChanged 是在 Cfg.ScrollMode 改完之后才发的，
             // 这时按新方向去读旧布局的偏移（轴都不一样）会永远得到 0，换来换去就跳回第一张。
-            var ratio = forcedRatio ?? (keepProgress ? GetReadingRatioForMode(_builtMode) : 0);
+            // 循环长带的「最大偏移」不是 ScrollableHeight（有两份拷贝），所以用旧方向算阅读比例。
+            var ratio = forcedRatio ?? (keepProgress
+                ? GetReadingRatioForBuiltMode()
+                : 0);
 
             // 先把上一批整掉（生成号变了，还在解的那几张回来也会被丢掉）
             _generation++;
@@ -488,21 +509,35 @@ public partial class PictureViewerView : UserControl
                 _maxPixelHeight = Math.Max(_maxPixelHeight, page.PixelHeight);
             }
 
-            foreach (var page in vm.Pages)
+            // 循环浏览：建两份同样的图 —— 滚过第一份末尾时第二份的第一张已经在后面接好，
+            // 物理偏移绕回 0 时画面完全一致，肉眼看不出接缝（见 SetReadingOffset 的绕圈处理）。
+            var copyCount = vm.Cfg.LoopEnabled && vm.Pages.Count > 0 ? 2 : 1;
+            for (var copy = 0; copy < copyCount; copy++)
             {
-                var image = new Image
+                for (var pageIndex = 0; pageIndex < vm.Pages.Count; pageIndex++)
                 {
-                    Stretch = Stretch.Uniform,
-                    StretchDirection = StretchDirection.Both,
-                    HorizontalAlignment = HorizontalAlignment.Stretch,
-                    VerticalAlignment = VerticalAlignment.Stretch,
-                    Margin = new Thickness(0),
-                };
-                RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
+                    var page = vm.Pages[pageIndex];
+                    var image = new Image
+                    {
+                        Stretch = Stretch.Uniform,
+                        StretchDirection = StretchDirection.Both,
+                        HorizontalAlignment = HorizontalAlignment.Stretch,
+                        VerticalAlignment = VerticalAlignment.Stretch,
+                        Margin = new Thickness(0),
+                    };
+                    RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
 
-                var container = WrapImageWithFrame(image);
+                    var container = WrapImageWithFrame(image);
 
-                _slots.Add(new PageSlot { Page = page, Container = container, ImageControl = image });
+                    _slots.Add(new PageSlot
+                    {
+                        Page = page,
+                        PageIndex = pageIndex,
+                        CopyIndex = copy,
+                        Container = container,
+                        ImageControl = image,
+                    });
+                }
             }
 
             // 物理摆放：日式右→左时反着加，让第 1 张摆在最右边（阅读从右往左）
@@ -641,6 +676,37 @@ public partial class PictureViewerView : UserControl
             slot.Container.Height = horizontal ? cross + extra : slot.MainLength;
         }
 
+        // 一份长带的长度（循环的「一圈」）。有两份拷贝时，第二份第一张的起点就是周期。
+        var pageCount = Vm?.Pages.Count ?? 0;
+        _cycleLength = pageCount > 0 && _slots.Count >= pageCount * 2
+            ? _slots[pageCount].Start
+            : start;
+
+        // 内容还没一屏长时循环没有意义：只显示主份，别让 ScrollViewer 因为有第二份而凭空能滚。
+        var viewportMain = horizontal ? ImageScrollViewer.ViewportWidth : ImageScrollViewer.ViewportHeight;
+        if (viewportMain <= 0)
+            viewportMain = horizontal ? ViewportGrid.ActualWidth : ViewportGrid.ActualHeight;
+        _loopActive = Vm?.Cfg.LoopEnabled == true
+                      && pageCount > 0
+                      && _slots.Count >= pageCount * 2
+                      && _cycleLength > viewportMain + (Vm?.Cfg.PageGapEffective ?? 0) + 0.5;
+
+        foreach (var slot in _slots)
+        {
+            if (slot.CopyIndex == 0) continue;
+            slot.Container.Visibility = _loopActive ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        // 最后一张可见的图不留尾部间距（循环时是第二份的最后一张；不循环时是主份的最后一张）。
+        var lastVisibleIndex = _loopActive ? _slots.Count - 1 : Math.Max(0, pageCount - 1);
+        for (var i = 0; i < _slots.Count; i++)
+        {
+            _slots[i].Container.Margin = i < lastVisibleIndex
+                ? horizontal ? new Thickness(0, 0, gap, 0) : new Thickness(0, 0, 0, gap)
+                : new Thickness(0);
+        }
+
+        _inertiaShadowValid = false;
         _lastCross = cross;
         ImageScrollViewer.UpdateLayout();
         return true;
@@ -700,20 +766,35 @@ public partial class PictureViewerView : UserControl
         _lastCross = 0;
         _readingOffset = 0;
         _crossOffset = 0;
+        _cycleLength = 0;
+        _loopActive = false;
+        _inertiaShadowValid = false;
         AbortInertia();
     }
 
     // ---------------------------------------------------------------- 阅读偏移 ↔ ScrollViewer 偏移
 
     private double GetReadingMaximum()
-        => PictureScrollMath.ReadingMaximum(
+    {
+        // 循环长带有两份拷贝：对外的「最大阅读偏移」仍是**一份**长带可滚的距离（不含末尾那份页间距）。
+        if (_loopActive && _cycleLength > 0)
+            return Math.Max(0, _cycleLength - (Vm?.Cfg.PageGapEffective ?? 0) - GetReadingViewportLength());
+
+        return PictureScrollMath.ReadingMaximum(
             Mode, ImageScrollViewer.ScrollableWidth, ImageScrollViewer.ScrollableHeight);
+    }
 
     private double GetReadingViewportLength()
         => IsHorizontalMode ? ImageScrollViewer.ViewportWidth : ImageScrollViewer.ViewportHeight;
 
     /// <summary>当前阅读偏移（0 = 第一张开头）。日式右→左是「总长 − 物理水平偏移」。</summary>
-    private double GetReadingOffset() => PictureScrollMath.ClampOffset(_readingOffset, GetReadingMaximum());
+    private double GetReadingOffset()
+    {
+        if (_loopActive && _cycleLength > 0)
+            return PictureScrollMath.WrapOffset(_readingOffset, _cycleLength);
+
+        return PictureScrollMath.ClampOffset(_readingOffset, GetReadingMaximum());
+    }
 
     /// <summary>按**某一种**滚动方式算阅读比例（换方向时要用旧方向的总长，见 BuildStripAsync）。</summary>
     private double GetReadingRatioForMode(PictureScrollMode mode)
@@ -723,20 +804,72 @@ public partial class PictureViewerView : UserControl
         return PictureScrollMath.RatioOf(_readingOffset, max);
     }
 
-    /// <summary>改阅读偏移；日式右→左时换算成「从右边量」的物理偏移。</summary>
+    /// <summary>按「上一次真正建成」的方向算阅读比例：循环长带的 max 要用一份长带的长度，不是两份的 ScrollableHeight。</summary>
+    private double GetReadingRatioForBuiltMode()
+    {
+        if (!_loopActive || _cycleLength <= 0) return GetReadingRatioForMode(_builtMode);
+
+        var viewport = PictureScrollModes.IsHorizontal(_builtMode)
+            ? ImageScrollViewer.ViewportWidth
+            : ImageScrollViewer.ViewportHeight;
+        var max = Math.Max(0, _cycleLength - (Vm?.Cfg.PageGapEffective ?? 0) - viewport);
+        return PictureScrollMath.RatioOf(_readingOffset, max);
+    }
+
+    /// <summary>
+    /// 改阅读偏移；日式右→左时换算成「从右边量」的物理偏移。
+    /// 循环浏览时偏移按整份长带绕圈：越过末尾自动回到开头，画面无缝（两份拷贝在接缝处内容一致）。
+    /// </summary>
     private void SetReadingOffset(double readingOffset)
     {
-        var max = GetReadingMaximum();
-        _readingOffset = PictureScrollMath.ClampOffset(readingOffset, max);
+        var oldReading = _readingOffset;
+        double physicalReading;
+
+        if (_loopActive && _cycleLength > 0)
+        {
+            _readingOffset = PictureScrollMath.WrapOffset(readingOffset, _cycleLength);
+            physicalReading = _readingOffset;   // 两份拷贝：主份 0 ~ 末尾，越过末尾时接的是第二份的开头
+        }
+        else
+        {
+            var max = GetReadingMaximum();
+            _readingOffset = PictureScrollMath.ClampOffset(readingOffset, max);
+            physicalReading = _readingOffset;
+        }
 
         if (IsHorizontalMode)
         {
             ImageScrollViewer.ScrollToHorizontalOffset(
-                PictureScrollMath.PhysicalHorizontalOffset(Mode, _readingOffset, ImageScrollViewer.ScrollableWidth));
+                PictureScrollMath.PhysicalHorizontalOffset(Mode, physicalReading, ImageScrollViewer.ScrollableWidth));
         }
         else
         {
-            ImageScrollViewer.ScrollToVerticalOffset(_readingOffset);
+            ImageScrollViewer.ScrollToVerticalOffset(physicalReading);
+        }
+
+        // 跨过接缝时把两份拷贝里已经解码好的位图互相借一下，绕回开头不会闪一下空白。
+        if (_loopActive && _cycleLength > 0 && Math.Abs(_readingOffset - oldReading) > _cycleLength * 0.5)
+            MirrorLoadedLoopBitmaps();
+    }
+
+    /// <summary>循环绕圈后，把任意一份拷贝里已解码的图借给同页的其它拷贝（只贴 Source，不重复解码）。</summary>
+    private void MirrorLoadedLoopBitmaps()
+    {
+        var loaded = new Dictionary<int, ImageSource>();
+        foreach (var slot in _slots)
+        {
+            if (slot.IsBitmapLoaded && slot.ImageControl.Source is { } source)
+                loaded[slot.PageIndex] = source;
+        }
+
+        if (loaded.Count == 0) return;
+
+        foreach (var slot in _slots)
+        {
+            if (slot.IsBitmapLoaded || !loaded.TryGetValue(slot.PageIndex, out var source)) continue;
+            slot.ImageControl.Source = source;
+            slot.IsBitmapLoaded = true;
+            slot.LastAccessTime = DateTime.UtcNow;
         }
     }
 
@@ -897,18 +1030,15 @@ public partial class PictureViewerView : UserControl
     /// <summary>连续滚动时当前（第一张可见的）图片序号；日式反向模式按阅读方向换算。</summary>
     private int CurrentContinuousImageIndex(int count)
     {
-        if (_slots.Count == 0) return 0;
+        if (_slots.Count == 0 || count == 0) return 0;
 
-        var total = _slots[^1].Start + _slots[^1].MainLength;
-        var reverse = PictureScrollModes.IsReverse(Mode);
         var reading = GetReadingOffset();
 
-        for (var i = 0; i < _slots.Count; i++)
+        for (var i = 0; i < count && i < _slots.Count; i++)
         {
-            var offset = PictureScrollMath.ReadingOffsetForPage(
-                reverse, total, _slots[i].Start, _slots[i].MainLength);
-            if (reading < offset + _slots[i].MainLength)
-                return Math.Min(i, count - 1);
+            var slot = _slots[i];   // 主份：循环时第一份就是逻辑 0..count-1
+            if (reading < slot.Start + slot.MainLength)
+                return i;
         }
 
         return Math.Max(0, count - 1);
@@ -998,7 +1128,15 @@ public partial class PictureViewerView : UserControl
         {
             if (slot.MainLength <= 0) continue;
 
-            var visible = slot.Start + slot.MainLength >= from && slot.Start <= to;
+            // 循环长带里第二份拷贝要按「一圈」折回主份坐标再判断可见；窗口跨过接缝时两边都算。
+            var relativeStart = _loopActive && _cycleLength > 0
+                ? PictureScrollMath.WrapOffset(slot.Start - _cycleLength, _cycleLength)
+                : slot.Start;
+
+            bool Overlaps(double start) => start + slot.MainLength >= from && start <= to;
+            var visible = Overlaps(relativeStart)
+                          || (_loopActive && _cycleLength > 0
+                              && (Overlaps(relativeStart - _cycleLength) || Overlaps(relativeStart + _cycleLength)));
             if (visible)
             {
                 slot.LastAccessTime = now;
@@ -1167,8 +1305,18 @@ public partial class PictureViewerView : UserControl
         }
 
         var beforeMain = GetReadingOffset();
-        SetReadingOffset(PictureScrollMath.WheelOffset(beforeMain, e.Delta, step, GetReadingMaximum()));
-        StartWheelInertia(GetReadingOffset() - beforeMain, 0, step);
+        if (_loopActive && _cycleLength > 0)
+        {
+            SetReadingOffset(PictureScrollMath.WheelOffsetWrapped(
+                beforeMain, e.Delta, step, _cycleLength));
+        }
+        else
+        {
+            SetReadingOffset(PictureScrollMath.WheelOffset(beforeMain, e.Delta, step, GetReadingMaximum()));
+        }
+
+        var appliedMain = WrappedDelta(beforeMain, GetReadingOffset(), _loopActive ? _cycleLength : 0);
+        StartWheelInertia(appliedMain, 0, step);
     }
 
     // ---------------------------------------------------------------- 鼠标：中键锚点 / 左键拖拽
@@ -1336,6 +1484,7 @@ public partial class PictureViewerView : UserControl
         _carriedMainVelocity = accumulate ? _inertiaMainVelocity : 0;
         _carriedCrossVelocity = accumulate ? _inertiaCrossVelocity : 0;
         CancelInertia();
+        _inertiaShadowValid = false;
 
         _dragging = true;
         _dragMoved = false;
@@ -1451,8 +1600,8 @@ public partial class PictureViewerView : UserControl
         ApplyInertiaOffsets(targetMain, targetCross);
 
         var (afterMain, afterCross) = GetInertiaOffsets();
-        // 撞到边界（请求了但实际没动）就把这一轴速度清掉，别在边上“嗡嗡”震
-        if (Math.Abs(afterMain - targetMain) > 0.5) main = 0;
+        // 撞到边界（请求了但实际没动）就把这一轴速度清掉，别在边上“嗡嗡”震；循环时首尾是通的，不拦。
+        if (!ReachedOffset(afterMain, targetMain, _loopActive ? _cycleLength : 0)) main = 0;
         if (Math.Abs(afterCross - targetCross) > 0.5) cross = 0;
 
         _inertiaMainVelocity = main;
@@ -1475,6 +1624,7 @@ public partial class PictureViewerView : UserControl
         CancelInertia();
         _carriedMainVelocity = 0;
         _carriedCrossVelocity = 0;
+        _inertiaShadowValid = false;
     }
 
     // ---------------------------------------------------------------- 中键锚点
@@ -2077,7 +2227,54 @@ public partial class PictureViewerView : UserControl
 
     /// <summary>惯性采样 / 施加用的「当前偏移」：连续模式是阅读 + 跨轴偏移，翻页模式是平移偏移。</summary>
     private (double Main, double Cross) GetInertiaOffsets()
-        => _pagedActive ? (_pagedPanX, _pagedPanY) : (GetReadingOffset(), GetCrossOffset());
+    {
+        if (_pagedActive) return (_pagedPanX, _pagedPanY);
+
+        var raw = GetReadingOffset();
+        if (!_loopActive || _cycleLength <= 0)
+        {
+            _inertiaShadowValid = false;
+            return (raw, GetCrossOffset());
+        }
+
+        // 循环接缝：阅读偏移会从「一圈末尾」跳回 0，直接拿它算速度会冒出一个极大的假速度。
+        // 这里维护一个展开后的影子值，只把相邻两次的真实位移（取最短方向）累加上去。
+        if (!_inertiaShadowValid)
+        {
+            _inertiaMainShadow = raw;
+            _inertiaShadowValid = true;
+        }
+        else
+        {
+            _inertiaMainShadow += WrappedDelta(_inertiaMainShadow, raw, _cycleLength);
+        }
+
+        return (_inertiaMainShadow, GetCrossOffset());
+    }
+
+    /// <summary>
+    /// 两个偏移之间「实际走过」的差值：循环时取最短的一圈方向（例：990 → 10 记作 +20，而不是 −980）。
+    /// <paramref name="period"/> ≤ 0 时就是普通相减。
+    /// </summary>
+    private static double WrappedDelta(double before, double after, double period)
+    {
+        if (period <= 0 || double.IsNaN(period)) return after - before;
+
+        var delta = (after - before) % period;
+        if (delta > period / 2) delta -= period;
+        else if (delta < -period / 2) delta += period;
+        return delta;
+    }
+
+    /// <summary>实际偏移有没有走到目标（循环时按一圈取最短距离比较）。</summary>
+    private static bool ReachedOffset(double actual, double target, double period)
+    {
+        if (period <= 0 || double.IsNaN(period)) return Math.Abs(actual - target) <= 0.5;
+
+        var delta = (target - actual) % period;
+        if (delta < 0) delta += period;
+        return Math.Min(delta, period - delta) <= 0.5;
+    }
 
     private void ApplyInertiaOffsets(double main, double cross)
     {
@@ -2247,12 +2444,12 @@ public partial class PictureViewerView : UserControl
             $"at={DateTime.Now:HH:mm:ss.fff}",
             $"mode={mode} builtMode={_builtMode} paged={_pagedActive} horizontal={PictureScrollModes.IsHorizontal(mode)} reverse={PictureScrollModes.IsReverse(mode)}",
             $"view={ActualWidth:0.#}x{ActualHeight:0.#} viewport={ViewportGrid.ActualWidth:0.#}x{ViewportGrid.ActualHeight:0.#} cross={_lastCross:0.#}",
-            $"zoom={vm.Cfg.ZoomPercentEffective}%",
+            $"zoom={vm.Cfg.ZoomPercentEffective}% loop={_loopActive} cycle={_cycleLength:0.#}",
         };
 
         if (_pagedActive)
         {
-            var (left, right) = PicturePaging.VisiblePages(mode, _pageIndex, vm.Pages.Count);
+            var (left, right) = PicturePaging.VisiblePages(mode, _pageIndex, vm.Pages.Count, vm.Cfg.LoopEnabled);
             lines.Add($"pageIndex={_pageIndex} left={left?.ToString() ?? "-"} right={right?.ToString() ?? "-"} pageCount={vm.Pages.Count}");
             lines.Add($"pagedContent={_pagedContentWidth:0.#}x{_pagedContentHeight:0.#} pagedViewport={PagedViewport.ActualWidth:0.#}x{PagedViewport.ActualHeight:0.#} pan=({_pagedPanX:0.#},{_pagedPanY:0.#}) animating={_pagedAnimating}");
             lines.Add($"pagedImages={_pagedLayerImages.Count} canvasChildren={PagedCanvas.Children.Count} indicator={PageIndicatorText.Text}");

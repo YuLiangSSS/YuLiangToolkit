@@ -433,6 +433,15 @@
                                        Foreground="{DynamicResource TextSecondaryBrush}" />
                         </Grid>
 
+                        <!-- 循环浏览：连续滚动首尾相接；翻页 / 单页正反两个方向都能从末尾回到开头 -->
+                        <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,12,0,10" />
+                        <CheckBox Content="循环浏览（首尾相接，默认开）"
+                                  IsChecked="{Binding LoopNavigation}"
+                                  Style="{StaticResource CheckBoxStyle}"
+                                  ToolTip="连续滚动：最后一张后面接第一张，可以一直往下 / 往左右滚；翻页 / 单页：最后一张继续翻回到第一张，第一张往回翻到最后一页；双页时最后一页的另一侧显示第一张" />
+                        <TextBlock Text="{Binding LoopHint}" FontSize="10.5" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,6,0,0" />
+
                         <!-- 最近浏览：上限 0 = 不记录；改小会立刻裁掉多余的老记录 -->
                         <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,12,0,10" />
                         <TextBlock Text="最近浏览" FontSize="11.5" FontWeight="SemiBold" />

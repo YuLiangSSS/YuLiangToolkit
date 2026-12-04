@@ -54,6 +54,33 @@ public static class PictureScrollMath
     }
 
     /// <summary>
+    /// 循环浏览的滚轮偏移：和 <see cref="WheelOffset"/> 一样「向下滚 = 阅读前进」，
+    /// 但走到周期末尾会绕回 0（从最后一页后面接回第一页），反向同理。
+    /// <paramref name="period"/> = 一整圈的长度（不是可滚最大值；通常 = 单份长带总长）。
+    /// </summary>
+    public static double WheelOffsetWrapped(double currentOffset, int wheelDelta, double stepPixels, double period)
+    {
+        var step = Math.Clamp(stepPixels, MinWheelStep, MaxWheelStep);
+        if (period <= 0 || double.IsNaN(period)) return 0;
+        if (wheelDelta == 0) return WrapOffset(currentOffset, period);
+
+        var steps = wheelDelta / 120.0;
+        return WrapOffset(currentOffset - steps * step, period);
+    }
+
+    /// <summary>
+    /// 把偏移绕到 [0, <paramref name="period"/>) 区间：负数从尾部补，超过周期从头开始。
+    /// 循环浏览的滚动 / 拖拽 / 惯性都靠它把「跨过首尾」变成无缝的一圈。
+    /// </summary>
+    public static double WrapOffset(double offset, double period)
+    {
+        if (period <= 0 || double.IsNaN(period) || double.IsNaN(offset)) return 0;
+        var wrapped = offset % period;
+        if (wrapped < 0) wrapped += period;
+        return wrapped;
+    }
+
+    /// <summary>
     /// 中键锚点：指针在**阅读轴**上离锚点多远 → 这一帧阅读偏移该加多少。
     ///
     /// <para>方向 = 往阅读方向移动指针就是「往前翻」：纵向往下、横向左→右往右、横向右→左往左。

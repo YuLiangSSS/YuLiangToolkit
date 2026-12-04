@@ -54,6 +54,16 @@ public sealed class PictureViewerViewModel : ToolViewModelBase, IFileLaunchTarge
         Cfg.TrimRecentToLimit();
         RefreshRecentItems();
 
+        // 「主页设置 → 重建配置 / 导入配置」会 NotifyAllPropertiesChanged；循环浏览的开关绑在 VM 上，
+        // 要跟着刷新并重建长带 / 翻页视图，否则界面会停在旧状态。
+        Cfg.PropertyChanged += (_, e) =>
+        {
+            if (!string.IsNullOrEmpty(e.PropertyName)) return;
+            OnPropertyChanged(nameof(LoopNavigation));
+            OnPropertyChanged(nameof(LoopHint));
+            ModeChanged?.Invoke(this, EventArgs.Empty);
+        };
+
         // 边框颜色编辑器：三个颜色各一个（R/G/B/A 数字 + 调色板 + 预览都绑它）
         BorderInnerColorEditor = new RgbaColorEditor(Cfg.BorderInnerColor);
         BorderFillColorEditor = new RgbaColorEditor(Cfg.BorderFillColor);
@@ -189,6 +199,28 @@ public sealed class PictureViewerViewModel : ToolViewModelBase, IFileLaunchTarge
     }
 
     public string PageGapText => $"{PageGapPixels} px";
+
+    /// <summary>
+    /// 循环浏览（默认开）：连续滚动最后一张后接第一张；翻页 / 单页到最后一张再翻回第一张，反向同理。
+    /// 改一下立即重建长带 / 翻页视图并写配置。
+    /// </summary>
+    public bool LoopNavigation
+    {
+        get => Cfg.LoopEnabled;
+        set
+        {
+            if (value == Cfg.LoopEnabled) return;
+            Cfg.LoopEnabled = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(LoopHint));
+            ModeChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    /// <summary>循环浏览的说明文案（设置面板里一行小字）。</summary>
+    public string LoopHint => Cfg.LoopEnabled
+        ? "开启：连续滚动到底接第一张，翻页 / 单页最后一张的下一张是第一张，反向也可以一直翻"
+        : "关闭：滚到 / 翻到最后一张就停住，不能首尾相接";
 
     // ---------------------------------------------------------------- 页清单
 
@@ -1048,6 +1080,8 @@ public sealed class PictureViewerViewModel : ToolViewModelBase, IFileLaunchTarge
         OnPropertyChanged(nameof(ZoomText));
         OnPropertyChanged(nameof(PageGapPixels));
         OnPropertyChanged(nameof(PageGapText));
+        OnPropertyChanged(nameof(LoopNavigation));
+        OnPropertyChanged(nameof(LoopHint));
 
         StatusText = "已恢复默认设置（阅读方式：纵向 上 → 下）";
         LayoutChanged?.Invoke(this, EventArgs.Empty);
