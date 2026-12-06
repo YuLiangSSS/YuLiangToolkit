@@ -665,11 +665,6 @@ public partial class PictureViewerView : UserControl
             start += slot.MainLength;
             if (i < _slots.Count - 1) start += gap;
 
-            // 间距用 Margin 做，StackPanel 会算进内容总长；最后一张不加尾部空白。
-            slot.Container.Margin = i < _slots.Count - 1
-                ? horizontal ? new Thickness(0, 0, gap, 0) : new Thickness(0, 0, 0, gap)
-                : new Thickness(0);
-
             // ⚠ 宽高都要显式给：缩放后**另一个轴**也得能滚。只给一个轴、另一个靠拉伸的话，
             // 内容宽 / 高还是视口那么大，ScrollViewer 会认为“没得滚”，缩放后另一个方向就拖不动了。
             slot.Container.Width = horizontal ? slot.MainLength : cross + extra;
@@ -698,12 +693,18 @@ public partial class PictureViewerView : UserControl
         }
 
         // 最后一张可见的图不留尾部间距（循环时是第二份的最后一张；不循环时是主份的最后一张）。
+        // 跨轴留白按「小图对齐」算：图比视口窄时默认居中，靠左 / 靠右（横向则是靠上 / 靠下）才偏到一边。
         var lastVisibleIndex = _loopActive ? _slots.Count - 1 : Math.Max(0, pageCount - 1);
+        var crossTotal = cross + extra;
+        var crossStart = PictureScrollMath.CrossAlignmentOffset(
+            Vm?.Cfg.CrossAlignmentEffective ?? PictureCrossAlignment.Center, crossTotal, viewportCross);
+        var crossEnd = Math.Max(0, viewportCross - crossTotal - crossStart);
         for (var i = 0; i < _slots.Count; i++)
         {
-            _slots[i].Container.Margin = i < lastVisibleIndex
-                ? horizontal ? new Thickness(0, 0, gap, 0) : new Thickness(0, 0, 0, gap)
-                : new Thickness(0);
+            var mainGap = i < lastVisibleIndex ? gap : 0;
+            _slots[i].Container.Margin = horizontal
+                ? new Thickness(0, crossStart, mainGap, crossEnd)
+                : new Thickness(crossStart, 0, crossEnd, mainGap);
         }
 
         _inertiaShadowValid = false;

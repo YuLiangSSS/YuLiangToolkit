@@ -207,6 +207,7 @@ internal static class PictureViewerChecks
             PagedWheel = PictureWheelAction.Zoom,
             PageTurnAnimation = false,
             LoopEnabled = false,
+            CrossAlignment = PictureCrossAlignment.End,
             BorderEnabled = false,
             BorderInnerSize = 9,
             BorderFillSize = 40,
@@ -227,6 +228,7 @@ internal static class PictureViewerChecks
             && resetConfig.PagedWheelEffective == PictureWheelAction.TurnPage
             && resetConfig.PageTurnAnimation
             && resetConfig.LoopEnabled
+            && resetConfig.CrossAlignmentEffective == PictureCrossAlignment.Center
             && resetConfig.BorderStyle == PictureBorderStyle.Default
             && resetConfig.SingleInstanceEnabled
             && resetConfig.LastFolder == "");
@@ -234,6 +236,9 @@ internal static class PictureViewerChecks
         Check("[图片] 循环浏览默认开启（老配置缺字段也按开启处理）",
             new PictureViewerConfig().LoopEnabled
             && new PictureViewerConfig().ToJson().Contains("\"loopEnabled\": true", StringComparison.Ordinal));
+        Check("[图片] 小图对齐默认居中（老配置缺字段也按居中处理）",
+            new PictureViewerConfig().CrossAlignmentEffective == PictureCrossAlignment.Center
+            && new PictureViewerConfig().ToJson().Contains("\"crossAlignment\": \"Center\"", StringComparison.Ordinal));
 
 
         // ---------------------------------------------------------------- 2. 偏移：夹取 / 滚轮 / 拖拽
@@ -381,6 +386,26 @@ internal static class PictureViewerChecks
         Check("[图片] 尺寸信息坏掉时退回统一尺寸（不除以 0）",
             PictureScrollMath.MainLengthForAspect(false, 0, 1440, 1048) == 1048
             && PictureScrollMath.MainLengthForAspect(true, 1440, 0, 641) == 641);
+
+        Check("[图片] 小图跨轴对齐：默认居中、靠左 0、靠右吃满剩余空间",
+            PictureScrollMath.CrossAlignmentOffset(PictureCrossAlignment.Center, 600, 1000) == 200
+            && PictureScrollMath.CrossAlignmentOffset(PictureCrossAlignment.Start, 600, 1000) == 0
+            && PictureScrollMath.CrossAlignmentOffset(PictureCrossAlignment.End, 600, 1000) == 400
+            && PictureScrollMath.CrossAlignmentOffset(PictureCrossAlignment.Center, 1200, 1000) == 0);
+        Check("[图片] 跨轴对齐文案：纵向说靠左/靠右，横向说靠上/靠下",
+            PictureCrossAlignments.Describe(PictureCrossAlignment.Start, PictureScrollMode.Vertical) == "靠左"
+            && PictureCrossAlignments.Describe(PictureCrossAlignment.End, PictureScrollMode.Vertical) == "靠右"
+            && PictureCrossAlignments.Describe(PictureCrossAlignment.Start, PictureScrollMode.HorizontalLeftToRight) == "靠上"
+            && PictureCrossAlignments.Describe(PictureCrossAlignment.End, PictureScrollMode.HorizontalRightToLeft) == "靠下"
+            && PictureCrossAlignments.Describe((PictureCrossAlignment)99, PictureScrollMode.Vertical) == "居中");
+
+        Check("[图片] 翻页缩小：内容比视口小时画布居中，而不是缩到左上角",
+            PicturePaging.CanvasTranslation(0, 0, 600, 400, 1000, 800) == (200, 200)
+            && PicturePaging.CanvasTranslation(0, 0, 1200, 1600, 1000, 800) == (0, 0));
+        Check("[图片] 翻页缩放中心换算：小内容居中时中心比例是 0.5，大内容按平移算",
+            Math.Abs(PicturePaging.ContentCenterRatio(0, 600, 1000) - 0.5) < 1e-9
+            && Math.Abs(PicturePaging.ContentCenterRatio(100, 1200, 1000) - 0.5) < 1e-9
+            && Math.Abs(PicturePaging.ContentCenterRatio(0, 1200, 1000) - 0.4166667) < 1e-6);
 
         // ---------------------------------------------------------------- 7. 中键锚点状态机（单点 / 按住）
         var anchor = new PictureAnchorMachine();
@@ -863,6 +888,21 @@ internal static class PictureViewerChecks
         vm.LoopNavigation = true;
         Check("[图片] 再打开循环浏览：写回配置并再次通知界面重建",
             vm.LoopNavigation && vm.Cfg.LoopEnabled && loopModeChanged == 2);
+
+        Check("[图片] 小图对齐：纵向默认居中，选项是 靠左 / 居中 / 靠右",
+            vm.SelectedCrossAlignment.Value == PictureCrossAlignment.Center
+            && vm.CrossAlignmentOptions.Select(o => o.Label).SequenceEqual(new[] { "靠左", "居中（默认）", "靠右" }));
+        var alignmentLayoutChanged = 0;
+        vm.LayoutChanged += (_, _) => alignmentLayoutChanged++;
+        vm.SelectedCrossAlignment = vm.CrossAlignmentOptions.First(o => o.Value == PictureCrossAlignment.End);
+        Check("[图片] 小图对齐：改成靠右写回配置并通知重排",
+            vm.Cfg.CrossAlignment == PictureCrossAlignment.End && alignmentLayoutChanged > 0);
+        vm.Cfg.ScrollMode = PictureScrollMode.HorizontalLeftToRight;
+        Check("[图片] 小图对齐：横向选项自动变成 靠上 / 居中 / 靠下",
+            vm.CrossAlignmentOptions.Select(o => o.Label).SequenceEqual(new[] { "靠上", "居中（默认）", "靠下" })
+            && vm.CrossAlignmentHint.Contains("上下"));
+        vm.Cfg.ScrollMode = PictureScrollMode.Vertical;
+        vm.SelectedCrossAlignment = vm.CrossAlignmentOptions.First(o => o.Value == PictureCrossAlignment.Center);
 
         var gapLayout = PicturePaging.ComputeLayout(PictureScrollMode.SpreadLeftToRight, 1000, 800, 1.0, 10, 0, pageGap: 40);
         Check("[图片] 双页排版支持页间距：内容宽不变、两页各 480、中间空 40",

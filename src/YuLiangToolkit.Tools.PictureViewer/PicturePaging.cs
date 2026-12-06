@@ -136,6 +136,39 @@ public static class PicturePaging
         return (Math.Clamp(panX, 0, maxX), Math.Clamp(panY, 0, maxY));
     }
 
+    /// <summary>
+    /// 翻页画布的 RenderTransform 位移：内容比视口小时先把它居中（负偏移会向左 / 向上补），
+    /// 内容比视口大时保持原来的「平移量 = 已滚过去多少」。这样缩小（&lt; 100%）不会缩到左上角。
+    /// </summary>
+    public static (double X, double Y) CanvasTranslation(
+        double panX,
+        double panY,
+        double contentWidth,
+        double contentHeight,
+        double viewportWidth,
+        double viewportHeight)
+    {
+        var centerX = contentWidth < viewportWidth ? (viewportWidth - contentWidth) / 2 : 0;
+        var centerY = contentHeight < viewportHeight ? (viewportHeight - contentHeight) / 2 : 0;
+        return (centerX - panX, centerY - panY);
+    }
+
+    /// <summary>
+    /// 视口中心在「内容坐标系」里的比例（0~1）：换缩放时用它保持画面中心。
+    /// 内容比视口小时要考虑 <see cref="CanvasTranslation"/> 的居中位移，否则从 50% 放大到 200% 会漂到角落。
+    /// </summary>
+    public static double ContentCenterRatio(
+        double pan,
+        double contentSize,
+        double viewportSize)
+    {
+        if (contentSize <= 0 || double.IsNaN(contentSize) || double.IsNaN(pan)
+            || viewportSize <= 0 || double.IsNaN(viewportSize)) return 0.5;
+
+        var centerOffset = contentSize < viewportSize ? (viewportSize - contentSize) / 2 : 0;
+        return Math.Clamp((pan + viewportSize / 2 - centerOffset) / contentSize, 0, 1);
+    }
+
     /// <summary>单页里「上一张 / 下一张」在物理左 / 右按钮上的映射（日式要反过来）。</summary>
     public static (bool LeftIsPrevious, bool RightIsPrevious) ButtonDirections(PictureScrollMode mode)
         => PictureScrollModes.IsReverse(mode) ? (false, true) : (true, false);

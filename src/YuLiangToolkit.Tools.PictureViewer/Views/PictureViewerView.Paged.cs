@@ -354,19 +354,20 @@ public partial class PictureViewerView
             _pagedCanvasTransform = new TranslateTransform();
             PagedCanvas.RenderTransform = _pagedCanvasTransform;
         }
-        _pagedCanvasTransform.X = -x;
-        _pagedCanvasTransform.Y = -y;
+
+        // 内容比视口小时（缩小 / 小图）画布要整体居中；比视口大时保持原来的平移。
+        var (translationX, translationY) = PicturePaging.CanvasTranslation(
+            x, y, _pagedContentWidth, _pagedContentHeight,
+            PagedViewport.ActualWidth, PagedViewport.ActualHeight);
+        _pagedCanvasTransform.X = translationX;
+        _pagedCanvasTransform.Y = translationY;
     }
 
     private void ResetPagedPan()
     {
         _pagedPanX = 0;
         _pagedPanY = 0;
-        if (_pagedCanvasTransform is not null)
-        {
-            _pagedCanvasTransform.X = 0;
-            _pagedCanvasTransform.Y = 0;
-        }
+        ApplyPagedPan();
     }
 
     // ---------------------------------------------------------------- 翻页
@@ -563,8 +564,8 @@ public partial class PictureViewerView
 
         var viewportWidth = PagedViewport.ActualWidth;
         var viewportHeight = PagedViewport.ActualHeight;
-        var centerX = _pagedContentWidth > 0 ? (_pagedPanX + viewportWidth / 2) / _pagedContentWidth : 0.5;
-        var centerY = _pagedContentHeight > 0 ? (_pagedPanY + viewportHeight / 2) / _pagedContentHeight : 0.5;
+        var centerX = PicturePaging.ContentCenterRatio(_pagedPanX, _pagedContentWidth, viewportWidth);
+        var centerY = PicturePaging.ContentCenterRatio(_pagedPanY, _pagedContentHeight, viewportHeight);
 
         await LayoutPagedAsync();
         if (!_pagedActive) return;

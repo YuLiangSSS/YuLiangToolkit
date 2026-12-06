@@ -175,14 +175,14 @@
 
                     <Border Width="1" Height="20" Background="{DynamicResource BorderBrush}" Margin="10,0" />
 
-                    <!-- 阅读方式会越来越多（现在 6 种），工具条只留「当前方式」按钮，点它打开设置面板去切换。
-                         这样以后再加方式不用动工具条布局。 -->
+                    <!-- 阅读方式单独做成下拉框（不跟设置面板共用控件）：工具栏直接切换，不用先打开设置。 -->
                     <TextBlock Text="阅读方式" Foreground="{DynamicResource TextSecondaryBrush}"
                                FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0" />
-                    <Button x:Name="ModeButton" Content="{Binding CurrentModeText}"
-                            Style="{StaticResource SecondaryButtonStyle}" MinWidth="104"
-                            Command="{Binding ToggleSettingsCommand}"
-                            ToolTip="{Binding ModeHint}" />
+                    <ComboBox x:Name="ToolbarModeCombo" Width="126" Height="30"
+                              Style="{StaticResource ComboBoxStyle}"
+                              ItemsSource="{Binding ModeOptions}" DisplayMemberPath="Label"
+                              SelectedItem="{Binding SelectedMode}"
+                              ToolTip="{Binding ModeHint}" />
                     <Button Content="⚙ 设置" Style="{StaticResource SecondaryButtonStyle}" Margin="8,0,0,0"
                             Command="{Binding ToggleSettingsCommand}" ToolTip="阅读方式 / 缩放 / 滚轮步长 / 中键判定 / 离屏释放 / 最近浏览" />
                     <Button Content="🕘 最近" Style="{StaticResource SecondaryButtonStyle}" Margin="8,0,0,0"
@@ -432,6 +432,17 @@
                                        VerticalAlignment="Center" Margin="10,0,0,0" MinWidth="46"
                                        Foreground="{DynamicResource TextSecondaryBrush}" />
                         </Grid>
+
+                        <!-- 小图 / 缩小后的跨轴对齐：纵向 = 左右，横向 = 上下；默认居中 -->
+                        <StackPanel Visibility="{Binding IsContinuousMode, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="小图对齐（跨轴）" FontSize="11.5" FontWeight="SemiBold" Margin="0,12,0,2" />
+                            <ComboBox Style="{StaticResource ComboBoxStyle}" Height="32"
+                                      ItemsSource="{Binding CrossAlignmentOptions}" DisplayMemberPath="Label"
+                                      SelectedItem="{Binding SelectedCrossAlignment}"
+                                      ToolTip="小图片 / 缩小后的图片在另一条轴上的位置，默认居中" />
+                            <TextBlock Text="{Binding CrossAlignmentHint}" FontSize="10.5" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,6,0,0" />
+                        </StackPanel>
 
                         <!-- 循环浏览：连续滚动首尾相接；翻页 / 单页正反两个方向都能从末尾回到开头 -->
                         <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,12,0,10" />

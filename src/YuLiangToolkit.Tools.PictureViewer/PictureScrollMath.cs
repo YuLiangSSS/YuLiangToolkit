@@ -161,6 +161,27 @@ public static class PictureScrollMath
             : uniformCross * pixelHeight / pixelWidth;
     }
 
+    /// <summary>
+    /// 跨轴对齐：一张图（含边框）比视口窄时，它在跨轴方向应该从 0 偏出多少。
+    /// 纵向模式这个值是左边的留白，横向模式是上边的留白；图比视口大时返回 0（保持可滚动）。
+    /// </summary>
+    public static double CrossAlignmentOffset(
+        PictureCrossAlignment alignment, double itemCrossSize, double viewportCrossSize)
+    {
+        if (itemCrossSize <= 0 || viewportCrossSize <= 0 || double.IsNaN(itemCrossSize) || double.IsNaN(viewportCrossSize))
+            return 0;
+
+        var leftover = viewportCrossSize - itemCrossSize;
+        if (leftover <= 0) return 0;
+
+        return PictureCrossAlignments.Normalize(alignment) switch
+        {
+            PictureCrossAlignment.Start => 0,
+            PictureCrossAlignment.End => leftover,
+            _ => leftover / 2,
+        };
+    }
+
     /// <summary>滚轮步长的生效值（夹到 20 ~ 600，手改坏配置也不会滚飞）。</summary>
     public static int EffectiveWheelStep(int value) => Math.Clamp(value, MinWheelStep, MaxWheelStep);
 

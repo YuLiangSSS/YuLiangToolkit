@@ -59,8 +59,17 @@ public sealed class PictureViewerViewModel : ToolViewModelBase, IFileLaunchTarge
         Cfg.PropertyChanged += (_, e) =>
         {
             if (!string.IsNullOrEmpty(e.PropertyName)) return;
+            OnPropertyChanged(nameof(SelectedMode));
+            OnPropertyChanged(nameof(ModeHint));
+            OnPropertyChanged(nameof(CurrentModeText));
+            OnPropertyChanged(nameof(IsPagedMode));
+            OnPropertyChanged(nameof(IsContinuousMode));
+            OnPropertyChanged(nameof(CanExportPdf));
             OnPropertyChanged(nameof(LoopNavigation));
             OnPropertyChanged(nameof(LoopHint));
+            OnPropertyChanged(nameof(CrossAlignmentOptions));
+            OnPropertyChanged(nameof(SelectedCrossAlignment));
+            OnPropertyChanged(nameof(CrossAlignmentHint));
             ModeChanged?.Invoke(this, EventArgs.Empty);
         };
 
@@ -118,6 +127,10 @@ public sealed class PictureViewerViewModel : ToolViewModelBase, IFileLaunchTarge
             OnPropertyChanged(nameof(ModeHint));
             OnPropertyChanged(nameof(CurrentModeText));
             OnPropertyChanged(nameof(IsPagedMode));
+            OnPropertyChanged(nameof(IsContinuousMode));
+            OnPropertyChanged(nameof(CrossAlignmentOptions));
+            OnPropertyChanged(nameof(SelectedCrossAlignment));
+            OnPropertyChanged(nameof(CrossAlignmentHint));
             OnPropertyChanged(nameof(CanExportPdf));   // 「转 PDF」只在纵向可用，切方式要刷新按钮
             ModeChanged?.Invoke(this, EventArgs.Empty);
         }
@@ -199,6 +212,45 @@ public sealed class PictureViewerViewModel : ToolViewModelBase, IFileLaunchTarge
     }
 
     public string PageGapText => $"{PageGapPixels} px";
+
+    private static readonly OptionItem<PictureCrossAlignment>[] VerticalCrossAlignmentOptions = OptionItem.From(
+        (PictureCrossAlignment.Start, "靠左"),
+        (PictureCrossAlignment.Center, "居中（默认）"),
+        (PictureCrossAlignment.End, "靠右"));
+
+    private static readonly OptionItem<PictureCrossAlignment>[] HorizontalCrossAlignmentOptions = OptionItem.From(
+        (PictureCrossAlignment.Start, "靠上"),
+        (PictureCrossAlignment.Center, "居中（默认）"),
+        (PictureCrossAlignment.End, "靠下"));
+
+    /// <summary>跨轴对齐选项：纵向滚动给「靠左 / 居中 / 靠右」，横向滚动给「靠上 / 居中 / 靠下」。</summary>
+    public IReadOnlyList<OptionItem<PictureCrossAlignment>> CrossAlignmentOptions
+        => PictureScrollModes.IsHorizontal(Cfg.ScrollModeEffective)
+            ? HorizontalCrossAlignmentOptions
+            : VerticalCrossAlignmentOptions;
+
+    /// <summary>当前跨轴对齐（默认居中）；改一下立即重排并写配置。</summary>
+    public OptionItem<PictureCrossAlignment> SelectedCrossAlignment
+    {
+        get => OptionItem<PictureCrossAlignment>.Find(CrossAlignmentOptions, Cfg.CrossAlignmentEffective)
+               ?? CrossAlignmentOptions[1];
+        set
+        {
+            if (value is null || value.Value == Cfg.CrossAlignmentEffective) return;
+            Cfg.CrossAlignment = value.Value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(CrossAlignmentHint));
+            LayoutChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    /// <summary>跨轴对齐的说明文字（随阅读方式变）。</summary>
+    public string CrossAlignmentHint => PictureScrollModes.IsHorizontal(Cfg.ScrollModeEffective)
+        ? "横向滚动时，小图片 / 缩小后的图片在上下方向的位置；默认居中"
+        : "纵向滚动时，小图片 / 缩小后的图片在左右方向的位置；默认居中";
+
+    /// <summary>当前是不是连续滚动模式（跨轴对齐只对这一类有意义）。</summary>
+    public bool IsContinuousMode => !IsPagedMode;
 
     /// <summary>
     /// 循环浏览（默认开）：连续滚动最后一张后接第一张；翻页 / 单页到最后一张再翻回第一张，反向同理。
@@ -1080,6 +1132,10 @@ public sealed class PictureViewerViewModel : ToolViewModelBase, IFileLaunchTarge
         OnPropertyChanged(nameof(ZoomText));
         OnPropertyChanged(nameof(PageGapPixels));
         OnPropertyChanged(nameof(PageGapText));
+        OnPropertyChanged(nameof(SelectedCrossAlignment));
+        OnPropertyChanged(nameof(CrossAlignmentHint));
+        OnPropertyChanged(nameof(CrossAlignmentOptions));
+        OnPropertyChanged(nameof(IsContinuousMode));
         OnPropertyChanged(nameof(LoopNavigation));
         OnPropertyChanged(nameof(LoopHint));
 

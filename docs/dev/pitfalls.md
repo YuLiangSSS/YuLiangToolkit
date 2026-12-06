@@ -294,6 +294,10 @@
   拖动惯性采样要用展开后的影子偏移（`GetInertiaOffsets` / `WrappedDelta`），不然从末尾跳 0 会算出巨大的假速度。
   内容不足一屏时第二份 `Visibility=Collapsed`，并且最后一张可见的图不能留尾间距，否则会凭空多出一段可滚空白。
   翻页 / 单页的循环在 `PicturePaging.CanGo* / StepPage / VisiblePages` 的 `loop` 参数里（双页最后一张另一侧显示第一张）。
+- 连续滚动的小图 / 缩小跨轴对齐：`CrossAlignment`（默认 Center）用**每张容器在跨轴补 Margin** 实现（纵向左右、横向上下），
+  不要只改 `ImageStrip.HorizontalAlignment` —— ScrollViewer 按内容测量，StackPanel 本身不会跟视口同宽，单改对齐仍会贴左 / 贴顶。
+- 翻页 / 单页缩小（&lt;100%）时 `PagedCanvas` 比 `PagedViewport` 小，必须用 `PicturePaging.CanvasTranslation` 把画布整体居中（用 RenderTransform 补正偏移），
+  不能只让 Canvas 左上角对齐；换缩放保持中心用 `ContentCenterRatio`（它会计入这个居中偏移），否则从缩小放大 / 反过来会漂到角落。
 - 横向右→左：图片物理倒序、阅读偏移 = `ScrollableWidth − HorizontalOffset`（与物理偏移互为反数）；别用 `FlowDirection`。
   `slot.Start` 是**阅读方向**上的累计起点（右→左也一样），`CurrentContinuousImageIndex` / `ScrollToPage` 直接用它，别再用
   `ReadingOffsetForPage(reverse: …)` 反算页面起点（那个函数的 `pageStart` 是物理左端距离，语义不同）。

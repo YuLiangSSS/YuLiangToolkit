@@ -37,6 +37,12 @@ public sealed class PictureViewerConfig : ToolConfig
     /// <summary>连续滚动 / 双页模式下图片之间的间距（像素，0 ~ 64，默认 0 = 贴在一起）。</summary>
     public int PageGapPixels { get; set; } = DefaultPageGapPixels;
 
+    /// <summary>
+    /// 连续滚动模式下小图片 / 缩小后的跨轴对齐（默认居中）。纵向 = 靠左 / 居中 / 靠右；
+    /// 横向 = 靠上 / 居中 / 靠下。只影响图片比一屏窄（或缩放 &lt; 100%）时的摆放位置。
+    /// </summary>
+    public PictureCrossAlignment CrossAlignment { get; set; } = PictureCrossAlignment.Center;
+
     /// <summary>默认页间距 / 范围。</summary>
     public const int DefaultPageGapPixels = 0;
     public const int MinPageGapPixels = 0;
@@ -211,6 +217,7 @@ public sealed class PictureViewerConfig : ToolConfig
         AutoUnloadOffscreen = true;
         ZoomPercent = PictureScrollMath.DefaultZoomPercent;
         PageGapPixels = DefaultPageGapPixels;
+        CrossAlignment = PictureCrossAlignment.Center;
         InertiaEnabled = true;
         WheelInertiaEnabled = true;
         InertiaAccelerate = true;
@@ -260,6 +267,10 @@ public sealed class PictureViewerConfig : ToolConfig
     /// <summary>生效的图片页间距（夹到 0 ~ 64）。</summary>
     [JsonIgnore]
     public int PageGapEffective => Math.Clamp(PageGapPixels, MinPageGapPixels, MaxPageGapPixels);
+
+    /// <summary>生效的跨轴对齐方式（手改坏配置时退回居中）。</summary>
+    [JsonIgnore]
+    public PictureCrossAlignment CrossAlignmentEffective => PictureCrossAlignments.Normalize(CrossAlignment);
 
     /// <summary>生效的翻页模式滚轮动作（手改坏配置时退回翻页）。</summary>
     [JsonIgnore]
